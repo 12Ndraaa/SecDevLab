@@ -143,7 +143,7 @@
             @if (!empty($profile['hasLiveChat']))
                 <a href="{{ $basePath }}/chat" class="{{ $activeView === 'chat' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_live_chat') }}</a>
             @endif
-            @if (!empty($profile['hasAdminPanel']) && ($validLoginTriggered || str_contains($cookieHeader, 'Admin=true')))
+            @if (!empty($profile['hasAdminPanel']) && ($currentUser === 'administrator' || $validLoginTriggered || str_contains($cookieHeader, 'Admin=true')))
                 <a href="{{ $basePath }}/admin" class="{{ $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
             @endif
             @if (!empty($profile['hasMyAccount']))

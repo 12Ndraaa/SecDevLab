@@ -10,6 +10,13 @@ class LabSession extends Model
 {
     public const DEFAULT_EXECUTABLE_EXTS = ['.php', '.php5', '.phtml', '.phar'];
 
+    public const CANDIDATE_PASSWORDS = [
+        'montoya', 'qwerty', '123456', 'password', 'letmein',
+        'monkey', 'dragon', 'master', 'shadow', 'mustang',
+        'welcome', 'sunshine', 'ashley', 'ninja', 'football',
+        'baseball', 'trustno1', 'superman', 'batman', 'iloveyou',
+    ];
+
     protected $fillable = [
         'user_id',
         'lab_id',
@@ -72,16 +79,18 @@ class LabSession extends Model
     {
         $prefix = substr($instanceToken ?: bin2hex(random_bytes(4)), 0, 8);
         $carlosSecret = bin2hex(random_bytes(16));
+        $carlosPass = self::CANDIDATE_PASSWORDS[random_int(0, count(self::CANDIDATE_PASSWORDS) - 1)];
 
         return [
             'carlos_secret' => $carlosSecret,
             'file_secret' => bin2hex(random_bytes(10)),
             'admin_password' => 'adm_'.bin2hex(random_bytes(6)),
-            'carlos_password' => 'crl_'.bin2hex(random_bytes(6)),
+            'carlos_password' => $carlosPass,
             'wiener_api_key' => bin2hex(random_bytes(16)),
             'carlos_api_key' => bin2hex(random_bytes(16)),
             'aws_secret' => 'AKIA'.strtoupper(bin2hex(random_bytes(8))).'/'.bin2hex(random_bytes(12)),
             'hostname' => 'lab-'.$prefix.'.secdevlab.internal',
+            'framework_version' => 'Apache Struts 2 2.3.31',
             'csrf_token' => bin2hex(random_bytes(16)),
             'forgot_password_token' => bin2hex(random_bytes(10)),
             'tracking_id' => bin2hex(random_bytes(8)),

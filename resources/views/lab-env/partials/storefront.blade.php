@@ -60,6 +60,9 @@
             <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.commerce_title') }}</h2>
             <p class="lw-muted" style="margin:0">{{ __('academy.workbench.commerce_sub') }}</p>
         </div>
+        @if (!empty($blindWelcomeBack))
+            <div id="welcome-back-msg" class="lw-pill lw-pill--emerald">Welcome back!</div>
+        @endif
         @if (!empty($profile['hasTrackingIdCookie']))
             <span class="lw-token-chip">TrackingId={{ $trackingIdDefault }}</span>
         @endif

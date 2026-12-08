@@ -26,7 +26,15 @@
 
 <div class="lw-identity-grid">
     <div class="lw-card">
-        @if ($currentUser !== '')
+        @if (!empty($inspectedAccount))
+            <div id="account-details" style="padding:14px;border-radius:10px;background:var(--lw-surface-2);border:1px solid var(--lw-border);margin-bottom:16px">
+                <p style="margin:0 0 6px">{{ __('academy.workbench.username_is') }} <strong>{{ $inspectedAccount['username'] }}</strong></p>
+                <p style="margin:0">{{ __('academy.workbench.api_key_is') }} <code>{{ $inspectedAccount['apiKey'] }}</code></p>
+                @if (!empty($inspectedAccount['password']))
+                    <p style="margin:6px 0 0">{{ __('academy.workbench.password_label') }} <input type="password" name="password" value="{{ $inspectedAccount['password'] }}" readonly style="max-width:220px;display:inline-block"></p>
+                @endif
+            </div>
+        @elseif ($currentUser !== '')
             <div id="account-details" style="padding:14px;border-radius:10px;background:var(--lw-surface-2);border:1px solid var(--lw-border);margin-bottom:16px">
                 <p style="margin:0 0 6px">{{ __('academy.workbench.username_is') }} <strong>{{ $currentUser }}</strong></p>
                 <p style="margin:0">{{ __('academy.workbench.api_key_is') }} <code>{{ $wienerApiKey }}</code></p>
@@ -94,7 +102,7 @@
         <div class="lw-card">
             <h3 style="margin-bottom:10px">{{ __('academy.workbench.posture_title') }}</h3>
             <div class="lw-receipt-row"><span>{{ __('academy.workbench.session_principal') }}</span><strong class="lw-mono">{{ $currentUser !== '' ? $currentUser : __('academy.workbench.unauthenticated') }}</strong></div>
-            <div class="lw-receipt-row"><span>{{ __('academy.workbench.admin_boundary') }}</span><span class="lw-pill {{ ($validLoginTriggered || str_contains($cookieHeader, 'Admin=true')) ? 'lw-pill--emerald' : 'lw-pill--warning' }}">{{ ($validLoginTriggered || str_contains($cookieHeader, 'Admin=true')) ? __('academy.workbench.unlocked') : __('academy.workbench.restricted') }}</span></div>
+            <div class="lw-receipt-row"><span>{{ __('academy.workbench.admin_boundary') }}</span><span class="lw-pill {{ ($currentUser === 'administrator' || $validLoginTriggered || str_contains($cookieHeader, 'Admin=true')) ? 'lw-pill--emerald' : 'lw-pill--warning' }}">{{ ($currentUser === 'administrator' || $validLoginTriggered || str_contains($cookieHeader, 'Admin=true')) ? __('academy.workbench.unlocked') : __('academy.workbench.restricted') }}</span></div>
             <div class="lw-receipt-row"><span>{{ __('academy.workbench.anti_csrf_token') }}</span><code class="lw-mono" style="font-size:0.74rem">{{ substr((string) $csrfToken, 0, 14) }}&hellip;</code></div>
 
             @if ($lab->category_id === 'jwt')

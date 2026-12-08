@@ -92,10 +92,12 @@ class SandboxedPhpEvaluator
                 return json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '""';
             }, $expr) ?? $expr;
 
-            $expr = preg_replace_callback('/(?:file_get_contents|readfile|highlight_file|include)\(\s*[\'"]([^\'"]+)[\'"]\s*\)/i', static function (array $m) use ($virtualFiles): string {
+            $expr = preg_replace_callback('/(?:file_get_contents|readfile|highlight_file|include|require|scandir)\(\s*[\'"]([^\'"]+)[\'"]\s*\)/i', static function (array $m) use ($virtualFiles): string {
                 $cleanP = trim($m[1]);
                 if (str_contains($cleanP, 'carlos/secret')) {
                     $val = $virtualFiles['/home/carlos/secret'];
+                } elseif (str_contains($cleanP, 'home/carlos')) {
+                    $val = "secret\n";
                 } elseif (str_contains($cleanP, 'etc/passwd')) {
                     $val = $virtualFiles['/etc/passwd'];
                 } elseif (str_contains($cleanP, 'etc/hostname')) {
@@ -111,12 +113,30 @@ class SandboxedPhpEvaluator
                 return json_encode($runVirtualCmd($m[1]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '""';
             }, $expr) ?? $expr;
 
+            $expr = preg_replace_callback('/`([^`]+)`/', static function (array $m) use ($runVirtualCmd): string {
+                return json_encode($runVirtualCmd($m[1]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '""';
+            }, $expr) ?? $expr;
+
             $stmts = array_values(array_filter(array_map('trim', explode(';', $expr)), static fn ($s) => $s !== ''));
             $outs = [];
+            $vars = [];
 
             foreach ($stmts as $st) {
+                if (preg_match('/^\$([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)\s*=\s*(.+)$/s', $st, $vm)) {
+                    $rhs = trim($vm[2]);
+                    if ((str_starts_with($rhs, '"') && str_ends_with($rhs, '"')) || (str_starts_with($rhs, "'") && str_ends_with($rhs, "'"))) {
+                        $vars[$vm[1]] = str_replace(['\\n', '\\"', "\\'"], ["\n", '"', "'"], substr($rhs, 1, -1));
+                    }
+
+                    continue;
+                }
+
                 $body = trim(preg_replace('/^(?:echo|print)\b\s*/i', '', $st) ?? $st);
-                preg_match_all('/"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|[^.]+/', $body, $partsMatch);
+                if (preg_match('/^(?:print_r|var_dump)\(\s*(.+?)\s*(?:,\s*(?:true|false))?\s*\)$/is', $body, $pm)) {
+                    $body = trim($pm[1]);
+                }
+
+                preg_match_all('/"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\$[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*|[^.]+/', $body, $partsMatch);
                 $parts = $partsMatch[0] ?: [$body];
                 $built = '';
                 foreach ($parts as $part) {
@@ -124,7 +144,9 @@ class SandboxedPhpEvaluator
                     if ($t === '' || $t === '.') {
                         continue;
                     }
-                    if ((str_starts_with($t, '"') && str_ends_with($t, '"')) || (str_starts_with($t, "'") && str_ends_with($t, "'"))) {
+                    if (str_starts_with($t, '$') && isset($vars[substr($t, 1)])) {
+                        $built .= $vars[substr($t, 1)];
+                    } elseif ((str_starts_with($t, '"') && str_ends_with($t, '"')) || (str_starts_with($t, "'") && str_ends_with($t, "'"))) {
                         $inner = substr($t, 1, -1);
                         $inner = str_replace(['\\n', '\\"', "\\'"], ["\n", '"', "'"], $inner);
                         $built .= $inner;
@@ -136,10 +158,21 @@ class SandboxedPhpEvaluator
             }
 
             $finalOut = implode('', $outs);
-            if ($finalOut === '' && preg_match('/carlos\/secret/i', $rawBlock)) {
-                $finalOut = $virtualFiles['/home/carlos/secret'];
+            if ($finalOut === '' && ! empty($vars)) {
+                $finalOut = (string) end($vars);
             }
-            if (str_contains($finalOut, $virtualFiles['/home/carlos/secret']) || str_contains($finalOut, 'root:x:0:0')) {
+            if ($finalOut === '' && preg_match('/carlos\/secret/i', $rawBlock.' '.$expr)) {
+                $finalOut = $virtualFiles['/home/carlos/secret'];
+            } elseif ($finalOut === '' && preg_match('/etc\/passwd/i', $rawBlock.' '.$expr)) {
+                $finalOut = $virtualFiles['/etc/passwd'];
+            } elseif ($finalOut === '' && preg_match('/etc\/hostname/i', $rawBlock.' '.$expr)) {
+                $finalOut = $virtualFiles['/etc/hostname'];
+            }
+            if (
+                str_contains($finalOut, $virtualFiles['/home/carlos/secret'])
+                || str_contains($finalOut, 'root:x:0:0')
+                || str_contains($finalOut, $virtualFiles['/etc/hostname'])
+            ) {
                 $exfiltrated = true;
             }
 

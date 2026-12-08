@@ -94,11 +94,15 @@ class AvatarUploadService
             $file = $request->file('avatar');
             $rawName = $_FILES['avatar']['name'] ?? $file->getClientOriginalName();
             $clientMime = strtolower((string) ($_FILES['avatar']['type'] ?? $file->getClientMimeType() ?? 'application/octet-stream'));
+            $realPath = $file->getRealPath();
+            $buf = (is_string($realPath) && $realPath !== '' && is_file($realPath))
+                ? (string) file_get_contents($realPath)
+                : '';
 
             return [
                 'rawFilename' => (string) $rawName,
                 'partContentType' => $clientMime,
-                'fileBuffer' => (string) file_get_contents($file->getRealPath()),
+                'fileBuffer' => $buf,
             ];
         }
 
@@ -211,11 +215,11 @@ class AvatarUploadService
             $storedKey = "avatars/{$baseName}";
             $reportedPath = "avatars/{$baseName}";
 
-            $expiresAtMs = (int) floor(microtime(true) * 1000) + 2500;
+            $expiresAtMs = (int) floor(microtime(true) * 1000) + 15000;
             $this->storeFile($session->user_id, $lab->id, $storedKey, $fileBuffer, $partContentType, $expiresAtMs);
 
             // Simulate virus/type check race window before rejecting non-image extensions
-            usleep(350000);
+            usleep(150000);
             if (! in_array($ext, ['.jpg', '.jpeg', '.png'], true)) {
                 return [
                     'ok' => false,
@@ -259,12 +263,23 @@ class AvatarUploadService
             }
             if ($seg === '..') {
                 array_pop($stack);
+
                 continue;
             }
             $stack[] = $seg;
         }
 
         return implode('/', $stack);
+    }
+
+    public function purgeExpiredFiles(int $userId, string $labId): void
+    {
+        $nowMs = (int) floor(microtime(true) * 1000);
+        LabUploadedFile::where('user_id', $userId)
+            ->where('lab_id', strtolower($labId))
+            ->whereNotNull('expires_at_ms')
+            ->where('expires_at_ms', '<=', $nowMs)
+            ->delete();
     }
 
     public function findActiveFile(int $userId, string $labId, string $storageKey): ?LabUploadedFile

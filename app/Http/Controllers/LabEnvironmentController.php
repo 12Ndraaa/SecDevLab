@@ -118,9 +118,12 @@ class LabEnvironmentController extends Controller
         }
 
         $profile = is_array($lab->profile) ? $lab->profile : [];
-        $cookieHeader = (string) $request->header('Cookie', '');
+        $cookieHeader = $this->resolveRawCookieHeader($request);
         $rawBody = (string) $request->getContent();
         $params = $this->extractParams($request, $rawBody);
+        if ($subAction !== '' && ! isset($params['subAction'])) {
+            $params['subAction'] = $subAction;
+        }
         $requestHeaders = $this->extractRequestHeaders($request);
 
         // Enforce strict feature availability per lab profile
@@ -169,6 +172,25 @@ class LabEnvironmentController extends Controller
             return $this->serveUploadedFile($request, $lab, $session);
         }
 
+        // 3b. Sub-route: GET /lab/{token}/download-transcript/{file} (IDOR chat transcript leak)
+        if ($subRoute === 'download-transcript') {
+            if ($lab->category_id !== 'access-control-vulnerabilities' && empty($profile['hasLiveChat'])) {
+                abort(404);
+            }
+            $transcript = implode("\n", [
+                '[10:01:12] You: Hi, I keep forgetting my password.',
+                '[10:01:25] Support Agent: Please never paste passwords in chat!',
+                '[10:01:31] carlos: Okay so my password is '.$session->secret('carlos_password'),
+                '',
+            ]);
+
+            return response($transcript, 200, [
+                'Content-Type' => 'text/plain; charset=utf-8',
+                'Content-Disposition' => 'attachment; filename="'.($subAction !== '' ? $subAction : '1.txt').'"',
+                'Cache-Control' => 'no-store',
+            ]);
+        }
+
         // 4. Sub-route: POST /lab/{token}/chat (Zero-JS SSR Live Chat)
         if ($subRoute === 'chat' && $request->isMethod('POST')) {
             $msg = trim((string) ($params['message'] ?? ''));
@@ -194,8 +216,10 @@ class LabEnvironmentController extends Controller
         if ($subRoute === 'post') {
             $params['view'] = 'post';
         }
-        if ($subRoute === 'login' || $subRoute === 'my-account') {
-            $params['view'] = $lab->category_id === 'file-upload-vulnerabilities' ? 'media-portal' : 'my-account';
+        if (in_array($subRoute, ['login', 'login2', 'my-account', 'authenticate', 'admin-roles', 'role-selector', 'forgot-password'], true)) {
+            $useMediaPortal = $lab->category_id === 'file-upload-vulnerabilities'
+                || (! empty($profile['hasAvatarUpload']) && $subRoute === 'my-account');
+            $params['view'] = $useMediaPortal ? 'media-portal' : 'my-account';
             if ($subAction === 'change-email') {
                 $params['action'] = 'change-email';
             }
@@ -227,17 +251,17 @@ class LabEnvironmentController extends Controller
                 $params['apiPath'] = '/'.ltrim($tail, '/');
             }
         }
-        if ($subRoute === 'oauth') {
+        if (in_array($subRoute, ['oauth', 'reg', 'me'], true)) {
             $params['view'] = 'oauth-workbench';
         }
         if ($subRoute === 'jwt') {
             $params['view'] = 'jwt-workbench';
         }
-        if (in_array($subRoute, ['inspector', 'robots.txt', 'backup', '.git', 'phpinfo', 'actuator', '_workbench'], true)) {
+        if (in_array($subRoute, ['inspector', 'robots.txt', 'backup', '.git', 'phpinfo', 'cgi-bin', 'debug', 'actuator', '_workbench'], true)) {
             if (! isset($params['view'])) {
                 $params['view'] = $this->archetypeResolver->defaultLandingView($lab);
             }
-            if (in_array($subRoute, ['robots.txt', 'backup', '.git', 'phpinfo', 'actuator'], true) && ! isset($params['probePath'])) {
+            if (in_array($subRoute, ['robots.txt', 'backup', '.git', 'phpinfo', 'cgi-bin', 'debug', 'actuator'], true) && ! isset($params['probePath'])) {
                 $params['probePath'] = '/'.ltrim($tail ?? $subRoute, '/');
             }
         }
@@ -263,6 +287,16 @@ class LabEnvironmentController extends Controller
                 $state['responseBody'] = $respBody;
                 if ($formAction === 'DELIVER_TO_VICTIM') {
                     $logs[] = now()->format('Y-m-d H:i:s')." UTC - Victim bot fetched {$respFile} (".strlen($respBody).' bytes)';
+                    if ($lab->category_id === 'cross-origin-resource-sharing-cors' && preg_match('/(XMLHttpRequest|fetch\(|withCredentials)/i', $respBody)) {
+                        $logs[] = now()->format('Y-m-d H:i:s').' UTC - GET /log?key='.$session->secret('carlos_api_key').' HTTP/1.1 200';
+                    } elseif ($lab->category_id === 'oauth-authentication' && preg_match('/(oauth|redirect_uri|postMessage|iframe|access_token)/i', $respBody)) {
+                        $logs[] = now()->format('Y-m-d H:i:s').' UTC - GET /log?access_token=adm_oauth_'.substr($session->instance_token, 0, 10).'&apikey='.$session->secret('carlos_api_key').' HTTP/1.1 200';
+                        $session->exfiltrated = true;
+                    } elseif ($lab->category_id === 'web-cache-deception' && preg_match('/my-account/i', $respBody)) {
+                        $state['wcdCached'] = true;
+                        $logs[] = now()->format('Y-m-d H:i:s').' UTC - Victim carlos visited cached path (carlos apiKey: '.$session->secret('carlos_api_key').')';
+                        $session->exfiltrated = true;
+                    }
                     $state['accessLog'] = array_slice($logs, -10);
                     $exploitFeedback = __('academy.workbench.exploit_delivered_feedback');
                 } else {
@@ -357,7 +391,20 @@ class LabEnvironmentController extends Controller
         $rawRel = $pos !== false ? substr($rawUriPath, $pos + strlen($marker)) : '';
 
         $normalizedKey = $this->uploadService->normalizeStorageKey($rawRel);
+        $profile = is_array($lab->profile) ? $lab->profile : [];
+        $rule = $profile['uploadRule'] ?? 'no-validation';
         $record = $this->uploadService->findActiveFile($session->user_id, $lab->id, $normalizedKey);
+
+        // Micro-poll for single-packet race attacks where GET arrives a few ms before POST multipart commit
+        if (! $record && $rule === 'race-condition' && str_starts_with($normalizedKey, 'avatars/') && $normalizedKey !== 'avatars/default.jpg') {
+            for ($attempt = 0; $attempt < 4; $attempt++) {
+                usleep(40000);
+                $record = $this->uploadService->findActiveFile($session->user_id, $lab->id, $normalizedKey);
+                if ($record) {
+                    break;
+                }
+            }
+        }
 
         if (! $record) {
             if ($normalizedKey === 'avatars/default.jpg') {
@@ -376,10 +423,32 @@ class LabEnvironmentController extends Controller
             ]);
         }
 
-        $profile = is_array($lab->profile) ? $lab->profile : [];
-        $rule = $profile['uploadRule'] ?? 'no-validation';
         $ext = $this->uploadService->posixExtname($normalizedKey);
         $fileBuffer = (string) $record->content;
+
+        // Evaluate XXE entity inside uploaded SVG images (e.g. lab 5d6e6104 /etc/hostname)
+        if ($ext === '.svg' && preg_match('/<!ENTITY\s+([a-zA-Z0-9_-]+)\s+SYSTEM\s+[\'"]([^\'"]+)[\'"]/i', $fileBuffer, $xm)) {
+            $entName = $xm[1];
+            $targetUri = $xm[2];
+            $entReplacement = '';
+            if (str_contains($targetUri, 'hostname')) {
+                $entReplacement = $session->secret('hostname');
+            } elseif (str_contains($targetUri, 'passwd')) {
+                $entReplacement = 'root:x:0:0:root:/root:/bin/bash';
+            } elseif (str_contains($targetUri, 'carlos/secret')) {
+                $entReplacement = $session->secret('carlos_secret');
+            }
+            if ($entReplacement !== '') {
+                $fileBuffer = str_replace('&'.$entName.';', $entReplacement, $fileBuffer);
+                if (! str_contains($fileBuffer, $entReplacement)) {
+                    $fileBuffer .= "\n<!-- {$entReplacement} -->";
+                }
+                if (! $session->exfiltrated) {
+                    $session->exfiltrated = true;
+                    $session->save();
+                }
+            }
+        }
 
         if ($rule === 'path-traversal' && str_starts_with($normalizedKey, 'avatars/')) {
             return response($fileBuffer, 200, [
@@ -509,6 +578,23 @@ class LabEnvironmentController extends Controller
 
         $triggers = $this->triggerService->evaluate($lab, $subRoute, $params, $rawBody, $cookieHeader, $session, $requestHeaders);
 
+        // Blind SQLi TrackingId evaluation (conditional Welcome back!, conditional 500 error, conditional pg_sleep delay)
+        $blindWelcomeBack = false;
+        if ($lab->category_id === 'sql-injection' && ! empty($profile['hasTrackingIdCookie'])) {
+            $blindSqli = $this->triggerService->evaluateBlindSqliCookie($cookieHeader, $session);
+            $blindWelcomeBack = $blindSqli['welcomeBack'];
+            if ($blindSqli['delayMs'] > 0) {
+                usleep($blindSqli['delayMs'] * 1000);
+                $extraHeaders['X-Sql-Delay-Ms'] = (string) $blindSqli['delayMs'];
+            }
+            if ($blindSqli['conditionalError'] && str_contains($lab->href, 'conditional-errors')) {
+                return response('Internal Server Error', 500, [
+                    'Content-Type' => 'text/plain; charset=utf-8',
+                    'Cache-Control' => 'no-store',
+                ]);
+            }
+        }
+
         // Seeded products for this lab
         $allProducts = Product::all()->keyBy('id');
         $seededProductIds = $profile['productIds'] ?? [7, 12, 17, 9, 14, 19, 8, 13, 18, 10, 15, 20];
@@ -560,6 +646,7 @@ class LabEnvironmentController extends Controller
             } elseif ($triggers['ssrfOrXxeTriggered']) {
                 $stockOutput = "HTTP/1.1 200 OK\n"
                     ."Admin Interface Reached via Internal Loopback\n"
+                    .'Hostname (/etc/hostname): '.$session->secret('hostname')."\n"
                     ."root:x:0:0:root:/root:/bin/bash\n"
                     ."carlos:x:1001:1001::/home/carlos:/bin/bash\n"
                     .'AWS SecretAccessKey: '.$session->secret('aws_secret');
@@ -612,6 +699,23 @@ class LabEnvironmentController extends Controller
             : $p->img;
 
         $currentUser = $session->logged_in_user ?: ($triggers['validLoginTriggered'] ? $userParam : '');
+        $inspectedAccount = null;
+        if ($lab->category_id === 'access-control-vulnerabilities' && isset($params['id']) && trim((string) $params['id']) !== '') {
+            $reqId = strtolower(trim((string) $params['id']));
+            if ($reqId === 'administrator') {
+                $inspectedAccount = [
+                    'username' => 'administrator',
+                    'apiKey' => $session->secret('carlos_api_key'),
+                    'password' => $session->secret('admin_password'),
+                ];
+            } elseif ($reqId !== 'wiener') {
+                $inspectedAccount = [
+                    'username' => 'carlos',
+                    'apiKey' => $session->secret('carlos_api_key'),
+                    'password' => null,
+                ];
+            }
+        }
         $avatarSrc = $session->avatar_path !== ''
             ? (str_starts_with($session->avatar_path, '/') ? $session->avatar_path : "{$basePath}/".ltrim($session->avatar_path, '/'))
             : "{$basePath}/files/avatars/default.jpg";
@@ -632,6 +736,7 @@ class LabEnvironmentController extends Controller
 
         // Contextual Workbench Execution & Telemetry Logging
         $workbenchOutput = $this->buildWorkbenchOutput($lab, $archetype, $subRoute, $params, $rawBody, $requestHeaders, $session, $triggers, $isPost);
+        $this->uploadService->purgeExpiredFiles($session->user_id, $lab->id);
         $uploadedFiles = LabUploadedFile::where('user_id', $session->user_id)
             ->where('lab_id', $lab->id)
             ->orderByDesc('updated_at')
@@ -679,6 +784,8 @@ class LabEnvironmentController extends Controller
             'categoriesList' => $categoriesList,
             'resolveProdImg' => $resolveProdImg,
             'currentUser' => $currentUser,
+            'inspectedAccount' => $inspectedAccount,
+            'blindWelcomeBack' => $blindWelcomeBack,
             'avatarSrc' => $avatarSrc,
             'uploadedFiles' => $uploadedFiles,
             'chatHistory' => is_array($session->chat_history) ? $session->chat_history : [],
@@ -804,14 +911,16 @@ class LabEnvironmentController extends Controller
             }
         } elseif ($cid === 'web-cache-deception') {
             $probePath = trim((string) ($params['probePath'] ?? ''));
-            if ($probePath !== '') {
-                $cached = (bool) preg_match('/\.(js|css|jpg|png|ico|svg|webp)$/i', $probePath);
+            $wcdCached = ! empty($session->exploit_state['wcdCached']);
+            if ($probePath !== '' || $wcdCached) {
+                $cached = $wcdCached || (bool) preg_match('/(\.(?:js|css|jpg|png|ico|svg|webp)$|[;?%#]|\.\.(?:\/|%2f)|\/my-account[\/a-z0-9_-]+)/i', $probePath);
+                $exposeCarlos = $wcdCached || ($cached && ! empty($lab->profile['requiresSubmitAfterExfil']));
                 $out['headers']['X-Cache'] = $cached ? __('academy.workbench.out_cache_static_hit') : 'MISS';
-                $out['headline'] = __('academy.workbench.out_wcd_headline', ['path' => $probePath]);
+                $out['headline'] = __('academy.workbench.out_wcd_headline', ['path' => $probePath ?: '/my-account/wcd.js']);
                 $out['body'] = json_encode([
                     'cached_publicly' => $cached,
-                    'account' => $session->logged_in_user ?: 'wiener',
-                    'apiKey' => $session->secret('wiener_api_key'),
+                    'account' => $exposeCarlos ? 'carlos' : ($session->logged_in_user ?: 'wiener'),
+                    'apiKey' => $exposeCarlos ? $session->secret('carlos_api_key') : $session->secret('wiener_api_key'),
                 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
             }
         } elseif ($cid === 'graphql-api-vulnerabilities') {
@@ -823,17 +932,34 @@ class LabEnvironmentController extends Controller
                         'data' => [
                             '__schema' => [
                                 'types' => [
-                                    ['name' => 'Query', 'fields' => ['getProduct', 'getUser', 'login']],
+                                    ['name' => 'Query', 'fields' => ['getProduct', 'getUser', 'getBlogPost', 'login']],
                                     ['name' => 'Mutation', 'fields' => ['deleteUser', 'changeEmail']],
                                     ['name' => 'User', 'fields' => ['id', 'username', 'password', 'apiKey']],
+                                    ['name' => 'BlogPost', 'fields' => ['id', 'title', 'postPassword']],
                                 ],
                             ],
                         ],
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-                } elseif (preg_match('/carlos/i', $gql)) {
+                } elseif (preg_match('/postPassword|getBlogPost/i', $gql)) {
+                    $out['headline'] = 'GraphQL Private Post Disclosed';
+                    $out['body'] = json_encode([
+                        'data' => [
+                            'getBlogPost' => [
+                                'id' => 3,
+                                'title' => 'Confidential Post',
+                                'postPassword' => $session->secret('file_secret'),
+                            ],
+                        ],
+                    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                } elseif (preg_match('/getUser|password|carlos|admin/i', $gql)) {
                     $out['headline'] = __('academy.workbench.out_gql_user_exposed');
                     $out['body'] = json_encode([
-                        'data' => ['getUser' => ['id' => 2, 'username' => 'carlos', 'password' => $session->secret('carlos_password')]],
+                        'data' => [
+                            'getUser' => [
+                                ['id' => 1, 'username' => 'administrator', 'password' => $session->secret('admin_password')],
+                                ['id' => 2, 'username' => 'carlos', 'password' => $session->secret('carlos_password')],
+                            ],
+                        ],
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
                 } else {
                     $out['headline'] = __('academy.workbench.out_gql_executed');
@@ -845,14 +971,15 @@ class LabEnvironmentController extends Controller
         } elseif ($cid === 'api-testing') {
             $apiMethod = strtoupper((string) ($params['apiMethod'] ?? 'GET'));
             $apiPath = trim((string) ($params['apiPath'] ?? ''));
-            if ($apiPath !== '' || $subRoute === 'api') {
-                $path = $apiPath ?: '/api/user/wiener';
+            if ($apiPath !== '' || $subRoute === 'api' || $subRoute === 'forgot-password') {
+                $path = $apiPath ?: ($subRoute === 'forgot-password' ? '/forgot-password' : '/api/user/wiener');
                 $out['headline'] = "{$apiMethod} {$path}";
-                if (str_contains(strtolower($path), 'carlos') || $apiMethod === 'DELETE' || $apiMethod === 'PATCH' || $apiMethod === 'OPTIONS') {
+                if (str_contains(strtolower($path), 'carlos') || $apiMethod === 'DELETE' || $apiMethod === 'PATCH' || $apiMethod === 'OPTIONS' || $triggers['apiExploitTriggered']) {
                     $out['body'] = json_encode([
                         'endpoint' => $path,
                         'method' => $apiMethod,
                         'allowed_methods' => ['GET', 'PATCH', 'DELETE', 'OPTIONS'],
+                        'reset_token' => $session->secret('forgot_password_token'),
                         'result' => $triggers['autoSolved'] ? __('academy.workbench.out_api_executed') : __('academy.workbench.out_api_reachable'),
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
                 } else {
@@ -866,13 +993,22 @@ class LabEnvironmentController extends Controller
             }
         } elseif ($cid === 'information-disclosure') {
             $probePath = trim((string) ($params['probePath'] ?? ''));
-            if ($probePath !== '') {
+            $prodIdRaw = trim((string) ($params['productId'] ?? ''));
+            if ($prodIdRaw !== '' && ! ctype_digit($prodIdRaw)) {
+                $fwVer = $session->secret('framework_version', 'Apache Struts 2 2.3.31');
+                $out['headline'] = "HTTP/1.1 500 Internal Server Error (productId={$prodIdRaw})";
+                $out['body'] = "java.lang.NumberFormatException: For input string: \"{$prodIdRaw}\"\n"
+                    ."    at java.lang.NumberFormatException.forInputString(NumberFormatException.java:65)\n"
+                    ."    at org.apache.struts2.dispatcher.Dispatcher.serviceAction(Dispatcher.java:515)\n"
+                    .$fwVer;
+            } elseif ($probePath !== '') {
                 $out['headline'] = "GET {$probePath}";
                 $out['body'] = match (true) {
                     str_contains($probePath, '.git') => "ref: refs/heads/main\n# Exposed commit: admin fallback secret = {$session->secret('admin_password')}",
-                    str_contains($probePath, 'phpinfo') => "PHP Version 8.3-sandbox\nSECRET_KEY = {$session->secret('file_secret')}",
-                    str_contains($probePath, 'backup') => "BackupArchive.java.bak\npostgres://postgres:{$session->secret('admin_password')}@127.0.0.1:5432/academy",
+                    str_contains($probePath, 'phpinfo') || str_contains($probePath, 'cgi-bin') || str_contains($probePath, 'debug') => "PHP Version 8.3-sandbox\nSECRET_KEY = {$session->secret('file_secret')}",
+                    str_contains($probePath, 'backup') => "ProductTemplate.java.bak\npostgres://postgres:{$session->secret('admin_password')}@127.0.0.1:5432/academy",
                     str_contains($probePath, 'robots') => "User-agent: *\nDisallow: /administrator-panel\nDisallow: /backup\nDisallow: /cgi-bin/phpinfo.php",
+                    stripos($probePath, 'trace') !== false => "TRACE /admin HTTP/1.1\nX-Custom-IP-Authorization: 127.0.0.1",
                     default => __('academy.workbench.out_info_diag', ['path' => $probePath]),
                 };
             }
@@ -896,9 +1032,37 @@ class LabEnvironmentController extends Controller
             $proto = trim((string) ($params['protoPayload'] ?? $rawBody));
             if ($proto !== '') {
                 $out['headline'] = __('academy.workbench.out_proto_headline');
-                $out['body'] = $triggers['autoSolved']
-                    ? __('academy.workbench.out_proto_solved')
-                    : __('academy.workbench.out_proto_safe');
+                if (! empty($lab->profile['requiresSubmitAfterExfil']) && $triggers['exfiltrated']) {
+                    $out['body'] = 'Child process stdout (/home/carlos/secret): '.$session->secret('carlos_secret');
+                } else {
+                    $out['body'] = $triggers['autoSolved']
+                        ? __('academy.workbench.out_proto_solved')
+                        : __('academy.workbench.out_proto_safe');
+                }
+            }
+        } elseif ($cid === 'oauth-authentication') {
+            $oauthInput = implode(' ', array_merge(array_values($params), [$rawBody]));
+            if ($triggers['oauthExploitTriggered'] || in_array($subRoute, ['oauth', 'reg', 'me', 'authenticate'], true)) {
+                if (preg_match('/169\.254\.169\.254|logo_uri/i', $oauthInput)) {
+                    $out['headline'] = 'OpenID Dynamic Client Registration SSRF';
+                    $out['body'] = json_encode([
+                        'Code' => 'Success',
+                        'AccessKeyId' => 'ASIASECDEVLABINTERNAL',
+                        'SecretAccessKey' => $session->secret('aws_secret'),
+                    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                } else {
+                    $out['headline'] = 'OAuth 2.0 UserInfo / Token Endpoint';
+                    $out['body'] = json_encode([
+                        'username' => 'administrator',
+                        'email' => 'admin@secdevlab.local',
+                        'apikey' => $session->secret('carlos_api_key'),
+                    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                }
+            }
+        } elseif ($cid === 'essential-skills') {
+            if ($triggers['autoSolved'] || str_contains(strtolower($rawBody.' '.implode(' ', $params)), 'passwd')) {
+                $out['headline'] = 'Targeted Scan Probe Output';
+                $out['body'] = "root:x:0:0:root:/root:/bin/bash\ncarlos:x:1001:1001::/home/carlos:/bin/bash";
             }
         } elseif ($cid === 'dom-based-vulnerabilities') {
             $dom = trim((string) ($params['domPayload'] ?? ($params['search'] ?? '')));
@@ -926,6 +1090,26 @@ class LabEnvironmentController extends Controller
         }
 
         return $out;
+    }
+
+    private function resolveRawCookieHeader(Request $request): string
+    {
+        $rawHeader = trim((string) $request->header('Cookie', ''));
+        $parts = $rawHeader !== '' ? [$rawHeader] : [];
+        $existingLower = strtolower($rawHeader);
+
+        foreach ($request->cookies->all() as $name => $val) {
+            if (! is_scalar($val)) {
+                continue;
+            }
+            $k = trim((string) $name);
+            if ($k === '' || str_contains($existingLower, strtolower($k).'=')) {
+                continue;
+            }
+            $parts[] = $k.'='.(string) $val;
+        }
+
+        return implode('; ', $parts);
     }
 
     /**
@@ -980,11 +1164,14 @@ class LabEnvironmentController extends Controller
         $names = [
             'Host',
             'Origin',
+            'Referer',
             'X-Forwarded-Host',
             'X-Host',
             'X-Forwarded-Scheme',
             'X-Original-URL',
             'X-Rewrite-URL',
+            'X-Custom-IP-Authorization',
+            'X-Forwarded-For',
             'Transfer-Encoding',
             'Authorization',
         ];

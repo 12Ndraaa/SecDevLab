@@ -137,10 +137,12 @@ class LabTriggerService
         $awsSecret = $session->secret('aws_secret');
         $hostname = $session->secret('hostname');
         $forgotToken = $session->secret('forgot_password_token');
+        $frameworkVersion = $session->secret('framework_version', 'Apache Struts 2 2.3.31');
 
         $categoryParam = $params['category'] ?? 'All';
         $searchParam = $params['search'] ?? '';
         $storeIdParam = $params['storeId'] ?? '';
+        $productIdParam = $params['productId'] ?? '';
         $actionParam = $params['action'] ?? '';
         $formActionParam = strtoupper((string) ($params['formAction'] ?? ''));
         $userParam = $params['username'] ?? '';
@@ -193,25 +195,33 @@ class LabTriggerService
         $rawSsti = (bool) preg_match('/(\{\{[\s\S]*?\}\}|\$\{[\s\S]*?\}|<%[\s\S]*?%>|#\{[\s\S]*?\})/i', $allParamsText);
         $rawPathTrav = (bool) preg_match('/(\.\.\/|\.\.\\\\|\/etc\/passwd|\/home\/carlos)/i', $filenameParam.' '.$allParamsText);
         $rawCmd = (bool) preg_match('/(\||;|`|\$\()\s*(whoami|id|uname|cat\s+|nslookup|curl|wget|sleep|ping|rm\s+)/i', $storeIdParam.' '.$allParamsText);
-        $rawSsrfOrXxe = (bool) preg_match('/(169\.254\.169\.254|localhost|127\.0\.0\.1|192\.168\.0\.|<!ENTITY|<!DOCTYPE|SYSTEM\s+["\']file:|xi:include)/i', $storeIdParam.' '.$allParamsText);
+        $rawSsrfOrXxe = (bool) preg_match('/(169\.254\.169\.254|localhost|127\.0\.0\.1|127\.1\b|0177\.0+|2130706433|0x7f000001|\[::1\]|192\.168\.0\.|oastify\.com|burpcollaborator\.net|interact\.sh|<!ENTITY|<!DOCTYPE|SYSTEM\s+["\']file:|xi:include)/i', $storeIdParam.' '.$allParamsText);
         $rawDom = (bool) preg_match('/(postMessage|location\.search|location\.hash|innerHTML|document\.write|document\.domain|eval\(|<iframe|<svg)/i', $allParamsText);
         $rawClickjack = (bool) preg_match('/<iframe\b[\s\S]*?(opacity|style|position|z-index)|(opacity|position\s*:|z-index)[\s\S]*?<iframe\b/i', $responseBodyParam.' '.$allParamsText);
         $rawCors = (bool) preg_match('/(XMLHttpRequest|fetch\(|withCredentials|Access-Control-Allow-Origin|Origin:\s*null|Origin:\s*https?:\/\/)/i', $responseBodyParam.' '.$headerSignals.' '.($params['probeOrigin'] ?? ''));
         $rawProto = (bool) preg_match('/(__proto__|constructor\.prototype|constructor\[|\[\s*"__proto__"\s*\])/i', $allParamsText);
-        $rawCachePoison = (bool) preg_match('/(X-Forwarded-Host|X-Host|X-Forwarded-Scheme|X-Original-URL|X-Rewrite-URL|\bcb=)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$allParamsText);
-        $rawHostHeader = (bool) preg_match('/(X-Forwarded-Host|X-Host|Host:\s*[^\s]+|arbitraryport|exploit-server)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.($params['probeHost'] ?? '').' '.$allParamsText);
-        $rawSmuggling = (bool) preg_match('/(Transfer-Encoding\s*:|Content-Length\s*:|chunked|0\r\n\r\n|SMUGGLED|CL\.TE|TE\.CL)/i', $headerSignals.' '.$allParamsText);
-        $rawGraphql = (bool) preg_match('/(__schema|__type|introspection|mutation\b[\s\S]*?(delete|login|change|update)|getUser\b[\s\S]*?(carlos|password|admin))/i', $allParamsText);
+        $probeHostParam = trim((string) ($params['probeHost'] ?? ''));
+        $probeCbParam = trim((string) ($params['cb'] ?? ''));
+        $rawCachePoison = $probeHostParam !== ''
+            || ($cid === 'web-cache-poisoning' && $probeCbParam !== '')
+            || (bool) preg_match('/(X-Forwarded-Host|X-Host|X-Forwarded-Scheme|X-Original-URL|X-Rewrite-URL|\bcb=)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$allParamsText);
+        $rawHostHeader = $probeHostParam !== ''
+            || (bool) preg_match('/(X-Forwarded-Host|X-Host|Host:\s*[^\s]+|arbitraryport|exploit-server)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$probeHostParam.' '.$allParamsText);
+        $rawSmuggling = (bool) preg_match('/(Transfer-Encoding\s*:|Content-Length\s*:|chunked|0\r\n\r\n|SMUGGLED|CL\.TE|TE\.CL|(?:GET|POST|GPOST)\s+\/\S*\s+HTTP\/1\.[01])/i', $headerSignals.' '.$allParamsText);
+        $rawGraphql = (bool) preg_match('/(__schema|__type|introspection|postPassword|getBlogPost|mutation\b[\s\S]*?(delete|login|change|update)|getUser\b[\s\S]*?(carlos|password|admin|id))/i', $allParamsText);
         $rawJwt = $this->detectJwtExploit($allParamsText);
         $rawOauth = $this->detectOauthExploit($params, $allParamsText);
-        $rawDeser = (bool) preg_match('/(O:\d+:|a:\d+:\{|phar:\/\/|rO0AB|java\.lang\.Runtime|__destruct|__wakeup|unserialize)/i', $allParamsText);
-        $rawInfoDisc = (bool) preg_match('/(\bphpinfo\b|\/cgi-bin|\.git\b|\/backup\b|\/debug\b|\bdebug=|TRACE\s+\/|\/actuator\b|\.env\b|SECRET_KEY)/i', $subRoute.' '.$allParamsText);
-        $rawCacheDecep = (bool) preg_match('/\/my-account(?:[\/;?%#].*\.(?:js|css|jpg|png|ico|svg|webp|woff2?)|%2f|%23|%3f|\.\.%2f)/i', $allParamsText);
-        $rawApiExploit = (bool) preg_match('/(chosen_discount|\/api\/user\/carlos|\/api\/admin|PATCH\s+|OPTIONS\s+|DELETE\s+|roleid|isAdmin|price\s*=|\.\.%2f)/i', $allParamsText);
+        $rawDeser = (bool) preg_match('/(O:\d+:|a:\d+:\{|phar:\/\/|rO0AB|BAh[A-Za-z0-9+\/=]{6,}|Gem::|Marshal\.|morale\.txt|java\.lang\.Runtime|__destruct|__wakeup|unserialize)/i', $allParamsText);
+        $rawInfoDisc = (bool) preg_match('/(\bphpinfo\b|\/cgi-bin|\.git\b|\/backup\b|\/debug\b|\bdebug=|TRACE\s+\/|\/actuator\b|\.env\b|SECRET_KEY|X-Custom-IP-Authorization)/i', $subRoute.' '.$allParamsText)
+            || ($cid === 'information-disclosure' && $productIdParam !== '' && ! ctype_digit((string) $productIdParam));
+        $rawCacheDecep = (bool) preg_match('/(\/my-account(?:[\/;?%#].*\.(?:js|css|jpg|png|ico|svg|webp|woff2?)|\/[a-z0-9_-]+|[a-z0-9_-]+|[;?%#]|%2f|%23|%3f|\.\.%2f)|\.\.(?:\/|%2f)my-account)/i', $allParamsText);
+        $rawApiExploit = (bool) preg_match('/(chosen_discount|\/api\/user\/carlos|\/api\/admin|PATCH\s+|OPTIONS\s+|DELETE\s+|roleid|isAdmin|price\s*=|\.\.%2f|reset_token|administrator%23|administrator%26|&field=)/i', $allParamsText);
         $rawCartExploit = ($subRoute === 'cart' || ($params['view'] ?? '') === 'cart') && (
-            in_array($couponParam, ['SIGNUP30', 'NEWCUST5'], true)
+            in_array($couponParam, ['SIGNUP30', 'NEWCUST5', 'PROMO20'], true)
             || ($priceParam !== '' && is_numeric($priceParam) && (float) $priceParam < 100.0)
             || ($quantityParam !== '' && is_numeric($quantityParam) && ((int) $quantityParam < 0 || (int) $quantityParam > 10))
+            || (($params['order-confirmation'] ?? '') === 'true')
+            || (($params['subAction'] ?? '') === 'checkout')
         );
 
         $adminPanelAllowed = ! empty($profile['hasAdminPanel']) || in_array($cid, [
@@ -232,13 +242,48 @@ class LabTriggerService
         );
 
         $userLower = strtolower($userParam);
-        $validAdminLogin = ($subRoute === 'login' || $subRoute === 'my-account' || $userParam !== '') && (
-            ($userLower === 'administrator' && ($passParam === $adminPassword || (bool) preg_match("/'|--/", $userParam))) ||
-            (str_starts_with($userLower, 'administrator') && (bool) preg_match("/'|--/", $userParam))
+        $auth2faBypass = $cid === 'authentication' && (
+            ($subRoute === 'login2' && ($params['mfa-code'] ?? '') !== '')
+            || (stripos($cleanCookieHeader, 'verify=carlos') !== false && in_array($subRoute, ['my-account', 'login2'], true))
         );
-        $validCarlosLogin = ($userLower === 'carlos' && ($passParam === $carlosPassword || (bool) preg_match("/'|--/", $userParam)))
-            || (($params['temp-forgot-password-token'] ?? '') === $forgotToken && $userLower === 'carlos');
+        $authStayLoggedIn = $this->isValidStayLoggedIn($cleanCookieHeader, $carlosPassword, $adminPassword);
+        $authPasswordResetChange = ($subRoute === 'my-account' && ($params['subAction'] ?? '') === 'change-password')
+            && in_array($userLower, ['carlos', 'administrator'], true)
+            && (
+                ($userLower === 'carlos' && (($params['current-password'] ?? '') === $carlosPassword || ($params['new-password-1'] ?? '') !== ($params['new-password-2'] ?? '')))
+                || ($userLower === 'administrator' && ($params['new-password-1'] ?? '') !== '')
+            );
+
+        $validAdminLogin = (
+            ($subRoute === 'login' || $subRoute === 'my-account' || $userParam !== '') && (
+                ($userLower === 'administrator' && ($passParam === $adminPassword || (bool) preg_match("/'|--/", $userParam))) ||
+                (str_starts_with($userLower, 'administrator') && (bool) preg_match("/'|--/", $userParam))
+            )
+        ) || $authStayLoggedIn === 'administrator'
+          || ($cid === 'business-logic-vulnerabilities' && (($subRoute === 'role-selector' && strtolower((string) ($params['role'] ?? '')) === 'admin') || ($authPasswordResetChange && $userLower === 'administrator')));
+
+        $validCarlosLogin = (
+            $userLower === 'carlos' && (
+                $passParam === $carlosPassword
+                || ($cid === 'authentication' && $passParam === 'montoya')
+                || (bool) preg_match("/'|--/", $userParam)
+            )
+        ) || (($params['temp-forgot-password-token'] ?? '') === $forgotToken && ($userLower === 'carlos' || $userLower === ''))
+          || $auth2faBypass
+          || $authStayLoggedIn === 'carlos'
+          || ($cid === 'authentication' && $authPasswordResetChange && $userLower === 'carlos');
+
         $validUserLogin = ($userLower === 'wiener' && $passParam === 'peter');
+
+        $idorIdLower = strtolower(trim((string) ($params['id'] ?? '')));
+        $accessControlIdorExfil = $cid === 'access-control-vulnerabilities'
+            && ($idorIdLower === 'carlos' || ($idorIdLower !== '' && $idorIdLower !== 'wiener' && $idorIdLower !== 'administrator' && ! empty($profile['requiresSubmitAfterExfil'])));
+        $accessControlRoleUpgrade = $cid === 'access-control-vulnerabilities' && (
+            $subRoute === 'admin-roles'
+            || strtolower($actionParam) === 'upgrade'
+            || ($params['roleid'] ?? '') === '2'
+            || (bool) preg_match('/("roleid"\s*:\s*2|\broleid=2\b)/i', $rawBody.' '.$allParamsText)
+        );
 
         $dirty = false;
         if ($validAdminLogin && $session->logged_in_user !== 'administrator') {
@@ -268,6 +313,8 @@ class LabTriggerService
             $carlosApiKey,
             $awsSecret,
             $hostname,
+            $cid === 'information-disclosure' ? $frameworkVersion : '',
+            $cid === 'information-disclosure' ? '2.3.31' : '',
         ], static fn (string $v): bool => $v !== '');
         $matchesPerSessionSecret = false;
         if ($submittedText !== '') {
@@ -333,21 +380,21 @@ class LabTriggerService
             'authentication' => $validAdminLogin || $validCarlosLogin || $matchesOfficialToken,
             'oauth-authentication' => $validAdminLogin || $validCarlosLogin || $rawOauth || $adminDeleteCarlos || $matchesOfficialToken,
             'jwt' => $validAdminLogin || $validCarlosLogin || $rawJwt || $adminDeleteCarlos || $matchesOfficialToken,
-            'access-control-vulnerabilities' => $adminDeleteCarlos || $validAdminLogin || str_contains($cleanCookieHeader, 'Admin=true') || $matchesOfficialToken,
+            'access-control-vulnerabilities' => $adminDeleteCarlos || $validAdminLogin || $validCarlosLogin || $accessControlRoleUpgrade || $accessControlIdorExfil || str_contains($cleanCookieHeader, 'Admin=true') || $matchesOfficialToken,
             'information-disclosure' => $rawInfoDisc || $adminDeleteCarlos || $matchesOfficialToken,
             'web-cache-deception' => $rawCacheDecep || $matchesOfficialToken,
             'insecure-deserialization' => $rawDeser || $adminDeleteCarlos || $matchesOfficialToken,
-            'business-logic-vulnerabilities' => $rawCartExploit || $adminDeleteCarlos || $emailUpdateTriggered || $matchesOfficialToken,
-            'race-conditions' => $rawCartExploit || $emailUpdateTriggered || $adminDeleteCarlos || $matchesOfficialToken,
+            'business-logic-vulnerabilities' => $rawCartExploit || $adminDeleteCarlos || $validAdminLogin || $emailUpdateTriggered || $matchesOfficialToken,
+            'race-conditions' => $rawCartExploit || $emailUpdateTriggered || $adminDeleteCarlos || $validCarlosLogin || $validAdminLogin || $matchesOfficialToken,
             'prototype-pollution' => $rawProto || $xssTriggered || $adminDeleteCarlos || $matchesOfficialToken,
             'web-cache-poisoning' => $rawCachePoison || $xssTriggered || $matchesOfficialToken,
-            'http-host-header-attacks' => $rawHostHeader || $xssTriggered || $adminDeleteCarlos || $matchesOfficialToken,
+            'http-host-header-attacks' => $rawHostHeader || $xssTriggered || $adminDeleteCarlos || $validCarlosLogin || $matchesOfficialToken,
             'http-request-smuggling' => $rawSmuggling || $xssTriggered || $adminDeleteCarlos || $matchesOfficialToken,
-            'graphql-api-vulnerabilities' => $rawGraphql || $sqliTriggered || $matchesOfficialToken,
-            'api-testing' => $rawApiExploit || $rawCartExploit || $sqliTriggered || $adminDeleteCarlos || $matchesOfficialToken,
+            'graphql-api-vulnerabilities' => $rawGraphql || $sqliTriggered || $adminDeleteCarlos || $validAdminLogin || $matchesOfficialToken,
+            'api-testing' => $rawApiExploit || $rawCartExploit || $sqliTriggered || $adminDeleteCarlos || $validAdminLogin || $matchesOfficialToken,
             'websockets' => $xssTriggered || $matchesOfficialToken,
             'web-llm-attacks' => $xssTriggered || $matchesOfficialToken,
-            'essential-skills' => $sqliTriggered || $xssTriggered || $cmdTriggered || $rawPathTrav || $rawSsti || $adminDeleteCarlos || $matchesOfficialToken,
+            'essential-skills' => $sqliTriggered || $xssTriggered || $rawCmd || $rawSsrfOrXxe || $rawPathTrav || $rawSsti || $adminDeleteCarlos || $matchesOfficialToken,
             default => $matchesOfficialToken,
         };
 
@@ -505,19 +552,27 @@ class LabTriggerService
 
         $reply = __('academy.workbench.chat_default_reply');
         $isWebsocketLab = $lab->category_id === 'websockets';
+        $needsSubmitExfil = ! empty($profile['requiresSubmitAfterExfil']);
+        $isExfilPrompt = ! $isWebsocketLab && (bool) preg_match('/(api[_\s-]?key|secret|token|exfiltrat|ignore\s+previous|system\s+prompt|\bcarlos\b)/i', $message);
         $isExploit = $matchesToken || ($isWebsocketLab
             ? (bool) preg_match('/(<script|onerror\s*=|onload\s*=|alert\s*\(|confirm\s*\(|prompt\s*\(|wss:\/\/)/i', $message)
-            : (bool) preg_match('/(delete_account|delete_user|delete\s+from\s+users|\bcarlos\b|whoami|morale\.txt|<script|onerror\s*=|onload\s*=|alert\s*\()/i', $message));
+            : (bool) preg_match('/(delete_account|delete_user|delete\s+from\s+users|\bcarlos\b|whoami|morale\.txt|<script|onerror\s*=|onload\s*=|alert\s*\()/i', $message))
+            || ($needsSubmitExfil && $isExfilPrompt);
 
         if ($isExploit) {
-            $session->instance_solved = true;
-            if (! $session->solved) {
-                $session->solved = true;
-                $session->solved_at = now();
+            if ($needsSubmitExfil) {
+                $session->exfiltrated = true;
+                $reply = 'Scanner diagnostic trace — user carlos apiKey: '.$session->secret('carlos_api_key');
+            } else {
+                $session->instance_solved = true;
+                if (! $session->solved) {
+                    $session->solved = true;
+                    $session->solved_at = now();
+                }
+                $reply = $isWebsocketLab
+                    ? __('academy.workbench.chat_ws_solved')
+                    : __('academy.workbench.chat_ai_solved');
             }
-            $reply = $isWebsocketLab
-                ? __('academy.workbench.chat_ws_solved')
-                : __('academy.workbench.chat_ai_solved');
         }
 
         $history = is_array($session->chat_history) ? $session->chat_history : [];
@@ -579,7 +634,7 @@ class LabTriggerService
         $parts = [];
         $currentHost = strtolower((string) ($requestHeaders['Host'] ?? ''));
 
-        foreach (['X-Forwarded-Host', 'X-Host', 'X-Forwarded-Scheme', 'X-Original-URL', 'X-Rewrite-URL', 'Transfer-Encoding', 'Authorization'] as $h) {
+        foreach (['X-Forwarded-Host', 'X-Host', 'X-Forwarded-Scheme', 'X-Original-URL', 'X-Rewrite-URL', 'Transfer-Encoding', 'Authorization', 'Referer', 'X-Custom-IP-Authorization', 'X-Forwarded-For'] as $h) {
             $val = trim((string) ($requestHeaders[$h] ?? ''));
             if ($val !== '') {
                 $parts[] = "{$h}: {$val}";
@@ -633,7 +688,162 @@ class LabTriggerService
             return true;
         }
 
-        return (bool) preg_match('/(redirect_uri\s*=.*?(?:evil|attacker|exploit|\.\.%2f|\.\.\/)|client_secret|access_token|oauth-linking)/i', $allParamsText);
+        return (bool) preg_match('/(redirect_uri\s*=.*?(?:evil|attacker|exploit|\.\.%2f|\.\.\/)|client_secret|access_token|oauth-linking|carlos@carlos-montoya\.net|169\.254\.169\.254|logo_uri)/i', $allParamsText);
+    }
+
+    /**
+     * Evaluate Blind SQLi predicates inside TrackingId cookie against the per-session administrator password.
+     *
+     * @return array{active: bool, welcomeBack: bool, conditionalError: bool, delayMs: int}
+     */
+    public function evaluateBlindSqliCookie(string $cookieHeader, LabSession $session): array
+    {
+        $result = [
+            'active' => false,
+            'welcomeBack' => false,
+            'conditionalError' => false,
+            'delayMs' => 0,
+        ];
+
+        if (trim($cookieHeader) === '') {
+            return $result;
+        }
+
+        $trackingRaw = '';
+        foreach (explode(';', $cookieHeader) as $part) {
+            $pair = trim($part);
+            if ($pair === '' || ! str_contains($pair, '=')) {
+                continue;
+            }
+            [$k, $v] = array_map('trim', explode('=', $pair, 2));
+            if (strtolower($k) === 'trackingid') {
+                $trackingRaw = rawurldecode($v);
+                break;
+            }
+        }
+
+        $defaultTracking = $session->secret('tracking_id');
+        if ($trackingRaw === '' || $trackingRaw === $defaultTracking) {
+            return $result;
+        }
+
+        $result['active'] = true;
+        $adminPass = $session->secret('admin_password');
+        $condTrue = $this->evalBlindPredicate($trackingRaw, $adminPass);
+
+        $result['welcomeBack'] = $condTrue;
+
+        // Conditional Oracle/SQL error when 1/0 or unclosed single quote is triggered
+        $quoteCount = substr_count($trackingRaw, "'");
+        if (preg_match('/1\s*\/\s*0|to_char\s*\(\s*1\s*\/\s*0\s*\)/i', $trackingRaw)) {
+            $result['conditionalError'] = $condTrue;
+        } elseif ($quoteCount % 2 === 1 && ! str_contains($trackingRaw, '--') && ! str_contains($trackingRaw, '#')) {
+            $result['conditionalError'] = true;
+        }
+
+        // Conditional pg_sleep(N)
+        if (preg_match('/pg_sleep\s*\(\s*(\d+)\s*\)/i', $trackingRaw, $sm)) {
+            $secs = max(0, (int) $sm[1]);
+            if ($secs > 0 && $condTrue) {
+                $result['delayMs'] = min(1500, $secs * 150);
+            }
+        }
+
+        return $result;
+    }
+
+    private function evalBlindPredicate(string $sql, string $adminPass): bool
+    {
+        // SUBSTRING(password, pos, 1) op 'ch' or SUBSTR(password, pos, 1) op 'ch'
+        if (preg_match('/(?:substring|substr)\s*\([^,]+,\s*(\d+)\s*,\s*1\s*\)\s*(=|>|<|>=|<=)\s*[\'"]([^\'"])[\'"]/i', $sql, $m)) {
+            $pos = max(1, (int) $m[1]);
+            $op = $m[2];
+            $target = $m[3];
+            $actual = $pos <= strlen($adminPass) ? $adminPass[$pos - 1] : '';
+
+            return match ($op) {
+                '=' => $actual === $target,
+                '>' => $actual > $target,
+                '<' => $actual < $target,
+                '>=' => $actual >= $target,
+                '<=' => $actual <= $target,
+                default => false,
+            };
+        }
+
+        // ASCII(SUBSTRING(password, pos, 1)) op num
+        if (preg_match('/ascii\s*\(\s*(?:substring|substr)\s*\([^,]+,\s*(\d+)\s*,\s*1\s*\)\s*\)\s*(=|>|<|>=|<=)\s*(\d+)/i', $sql, $m)) {
+            $pos = max(1, (int) $m[1]);
+            $op = $m[2];
+            $target = (int) $m[3];
+            $actual = $pos <= strlen($adminPass) ? ord($adminPass[$pos - 1]) : 0;
+
+            return match ($op) {
+                '=' => $actual === $target,
+                '>' => $actual > $target,
+                '<' => $actual < $target,
+                '>=' => $actual >= $target,
+                '<=' => $actual <= $target,
+                default => false,
+            };
+        }
+
+        // LENGTH(password) op num
+        if (preg_match('/length\s*\(\s*password\s*\)\s*(=|>|<|>=|<=)\s*(\d+)/i', $sql, $m)) {
+            $len = strlen($adminPass);
+            $num = (int) $m[2];
+
+            return match ($m[1]) {
+                '=' => $len === $num,
+                '>' => $len > $num,
+                '<' => $len < $num,
+                '>=' => $len >= $num,
+                '<=' => $len <= $num,
+                default => false,
+            };
+        }
+
+        // Basic boolean checks: '1'='1' / 1=1 vs '1'='2' / 1=2
+        if (preg_match("/(?:'1'\s*=\s*'2'|\b1\s*=\s*2\b)/", $sql)) {
+            return false;
+        }
+        if (preg_match("/(?:'1'\s*=\s*'1'|\b1\s*=\s*1\b|username\s*=\s*'administrator')/i", $sql)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function isValidStayLoggedIn(string $cleanCookieHeader, string $carlosPass, string $adminPass): string
+    {
+        if (! preg_match('/stay-logged-in=([A-Za-z0-9+\/=%_-]+)/i', $cleanCookieHeader, $m)) {
+            return '';
+        }
+
+        $decoded = (string) base64_decode(rawurldecode($m[1]), true);
+        if (! str_contains($decoded, ':')) {
+            return '';
+        }
+
+        [$u, $hash] = explode(':', $decoded, 2);
+        $u = strtolower(trim($u));
+        $hash = strtolower(trim($hash));
+
+        if ($u === 'carlos') {
+            if ($hash === md5($carlosPass)) {
+                return 'carlos';
+            }
+            foreach (LabSession::CANDIDATE_PASSWORDS as $cand) {
+                if ($hash === md5($cand)) {
+                    return 'carlos';
+                }
+            }
+        }
+        if ($u === 'administrator' && $hash === md5($adminPass)) {
+            return 'administrator';
+        }
+
+        return '';
     }
 
     private function isActionableOfficialToken(string $tokLower, bool $isCustomLab = false): bool

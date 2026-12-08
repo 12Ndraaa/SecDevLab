@@ -41,6 +41,16 @@
         <span class="lw-token-chip">TARGET: #stockCheckForm</span>
     </div>
 
+    @if (!empty($workbenchOutput['headline']))
+        <div class="lw-diag-console" style="margin-bottom:18px">
+            <div class="lw-diag-console__head">
+                <span>{{ $workbenchOutput['headline'] }}</span>
+                <span>{{ $workbenchOutput['status'] }}</span>
+            </div>
+            <div class="lw-diag-console__body">{{ $workbenchOutput['body'] }}</div>
+        </div>
+    @endif
+
     <div class="lw-grid lw-grid--split">
         <div class="lw-card">
             <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--lw-border)">
