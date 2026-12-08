@@ -36,7 +36,6 @@ Route::post('/users/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/users/youraccount', [AuthController::class, 'account']);
     Route::get('/users/youraccount/personaldetails', [AuthController::class, 'account'])->name('account');
-    Route::get('/certificate', [AcademyController::class, 'certificate'])->name('certificate');
 });
 
 // 3. Owner Control Panel (Strictly Role: owner)

@@ -37,14 +37,19 @@
 ]) }}</div>
         </div>
 
-        <h1 style="margin:0 0 8px;color:var(--lw-heading);font-size:1.35rem">{{ $lab->localizedTitle($labUiLocale ?? app()->getLocale()) }}</h1>
+        @php
+            $hideMysterySpoilers = $session->isMystery() && !$session->isMysteryRevealed() && !$session->instance_solved;
+        @endphp
+        <h1 style="margin:0 0 8px;color:var(--lw-heading);font-size:1.35rem">{{ $hideMysterySpoilers ? __('academy.workbench.mystery_title') : $lab->localizedTitle($labUiLocale ?? app()->getLocale()) }}</h1>
         <p class="lw-muted" style="margin:0 0 18px">
             {{ __('academy.expired.relaunch_note', ['brand' => config('app.name') ?: 'SecDevLab']) }}
         </p>
 
         <div style="display:flex;flex-wrap:wrap;gap:10px">
-            <a class="lw-btn lw-btn--primary" href="/academy/labs/launch/{{ $lab->id }}">{{ __('academy.expired.relaunch_btn') }}</a>
-            <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.expired.back_desc') }}</a>
+            <a class="lw-btn lw-btn--primary" href="{{ $hideMysterySpoilers ? '/web-security/mystery-lab-challenge/launch' : '/academy/labs/launch/'.$lab->id }}">{{ __('academy.expired.relaunch_btn') }}</a>
+            @if (!$hideMysterySpoilers)
+                <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.expired.back_desc') }}</a>
+            @endif
             <a class="lw-btn" href="/web-security/all-labs">{{ __('academy.expired.all_labs') }}</a>
         </div>
     </div>

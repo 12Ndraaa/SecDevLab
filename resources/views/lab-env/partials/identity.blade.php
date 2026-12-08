@@ -40,6 +40,9 @@
                 <p style="margin:0">{{ __('academy.workbench.api_key_is') }} <code>{{ $wienerApiKey }}</code></p>
             </div>
         @else
+            @if (!empty($loginError))
+                <div class="lw-alert lw-alert--error">{{ $loginError }}</div>
+            @endif
             <form id="login-form" method="POST" action="{{ $basePath }}/login" class="lw-form">
                 <h3 style="margin-bottom:4px">{{ __('academy.workbench.sso_signin') }}</h3>
                 <p class="lw-muted" style="margin-top:0">{!! __('academy.workbench.standard_creds_html') !!}</p>

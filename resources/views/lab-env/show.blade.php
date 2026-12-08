@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="/content/images/logos/secdevlab-favicon.png?v={{ @filemtime(public_path('content/images/logos/secdevlab-favicon.png')) ?: '1' }}">
     <link href="/content/fonts/fonts.css?v={{ @filemtime(public_path('content/fonts/fonts.css')) ?: '1' }}" rel="stylesheet">
     <link href="/content/lab-workbench.css?v={{ @filemtime(public_path('content/lab-workbench.css')) ?: '2' }}" rel="stylesheet">
-    <title>{{ $isMystery && !$revealMystery ? __('academy.workbench.mystery_title') : $lab->localizedTitle($labUiLocale ?? app()->getLocale()) }} | {{ config('app.name') ?: 'SecDevLab' }}</title>
+    <title>{{ $isMystery && !$revealMystery && !$autoSolved ? __('academy.workbench.mystery_title') : $lab->localizedTitle($labUiLocale ?? app()->getLocale()) }} | {{ config('app.name') ?: 'SecDevLab' }}</title>
 </head>
 <body class="lw-archetype--{{ $archetype }}">
 @php
@@ -33,7 +33,9 @@
             </h4>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <span>{{ __('academy.workbench.progress_saved', ['brand' => $brandName]) }}</span>
-                <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.workbench.continue_learning') }} &rarr;</a>
+                @if (!$isMystery || $revealMystery || $autoSolved)
+                    <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.workbench.continue_learning') }} &rarr;</a>
+                @endif
             </div>
         </div>
     </section>
@@ -46,12 +48,12 @@
             </a>
 
             <div class="sdl-command-title">
-                <h2 id="banner-lab-title">{{ $isMystery && !$revealMystery ? __('academy.workbench.mystery_title') : $localizedLabTitle }}</h2>
+                <h2 id="banner-lab-title">{{ $isMystery && !$revealMystery && !$autoSolved ? __('academy.workbench.mystery_title') : $localizedLabTitle }}</h2>
             </div>
 
             <div class="sdl-action-group">
                 <span class="lw-pill lw-pill--{{ $archetypeMeta['tone'] }}">{{ $archetypeMeta['short'] }}</span>
-                @if ($lab->category)
+                @if ($lab->category && (!$isMystery || $revealMystery || $autoSolved))
                     <a class="lw-pill" href="{{ $lab->category->topic_route }}">{{ $localizedCategoryTitle }}</a>
                 @endif
                 <div class="widgetcontainer-lab-status {{ $autoSolved ? 'is-solved' : 'is-notsolved' }}" id="env-status-widget">
@@ -127,7 +129,9 @@
                     </div>
                 </form>
 
-                <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.workbench.back_desc') }} &rarr;</a>
+                @if (!$isMystery || $revealMystery || $autoSolved)
+                    <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.workbench.back_desc') }} &rarr;</a>
+                @endif
             </div>
         </div>
     </section>

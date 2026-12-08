@@ -310,8 +310,7 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $this->get('/users/youraccount/personaldetails')
             ->assertRedirect('/users?returnurl='.urlencode('/users/youraccount/personaldetails'));
 
-        $this->get('/certificate')
-            ->assertRedirect('/users?returnurl='.urlencode('/certificate'));
+        $this->get('/certificate')->assertNotFound();
     }
 
     public function test_multi_user_registration_login_and_strict_per_user_solved_isolation_in_mysql(): void

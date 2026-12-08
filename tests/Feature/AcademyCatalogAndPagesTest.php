@@ -79,11 +79,12 @@ class AcademyCatalogAndPagesTest extends TestCase
         $this->assertSame('SecDevLab', config('mail.from.name'));
         $this->assertSame('SecDevLab', config('logging.channels.slack.username'));
 
-        // Verify external PortSwigger GitHub links & test handle in learning pages were not broken by rename
-        $examHints = $this->get('/web-security/certification/exam-hints-and-guidance')->assertOk()->getContent();
-        $this->assertStringContainsString('https://github.com/PortSwigger/http-request-smuggler', $examHints);
-        $this->assertStringNotContainsString('https://github.com/SecDevLab/', $examHints);
+        // Removed certification & certificate routes return 404
+        foreach (['/certificate', '/web-security/certification', '/web-security/certification/how-to-prepare', '/web-security/certification/exam-hints-and-guidance'] as $removedCertRoute) {
+            $this->get($removedCertRoute)->assertNotFound();
+        }
 
+        // Verify external PortSwigger GitHub links & test handle in learning pages were not broken by rename
         $racePage = $this->get('/web-security/race-conditions')->assertOk()->getContent();
         $this->assertStringContainsString('https://github.com/PortSwigger/bambdas/blob/main/CustomAction/ProbeForRaceCondition.bambda', $racePage);
         $this->assertStringNotContainsString('https://github.com/SecDevLab/', $racePage);
@@ -153,7 +154,7 @@ class AcademyCatalogAndPagesTest extends TestCase
     public function test_all_189_web_security_learning_pages_and_widgets_render_with_new_layout_and_zero_script(): void
     {
         $routes = config('academy_routes', []);
-        $this->assertGreaterThanOrEqual(188, count($routes));
+        $this->assertGreaterThanOrEqual(172, count($routes));
 
         $samplePages = [
             '/web-security',
@@ -169,9 +170,6 @@ class AcademyCatalogAndPagesTest extends TestCase
             '/web-security/mystery-lab-challenge',
             '/web-security/all-topics',
             '/web-security/all-materials/detailed',
-            '/web-security/certification/exam-hints-and-guidance/retaking-your-exam',
-            '/web-security/certification/how-to-prepare/practitioner-labs-prep-step-one',
-            '/web-security/certification/terms-and-conditions/website-terms-of-use',
             '/web-security-academy',
         ];
 
@@ -183,9 +181,10 @@ class AcademyCatalogAndPagesTest extends TestCase
             $this->assertStringNotContainsString('<script', strtolower($html), "Page {$page} must not contain <script>");
         }
 
-        // Verify all 189 Blade views exist, compile cleanly, and render 200 OK without <script>
+        // Verify all active Blade views exist, compile cleanly, and render 200 OK without <script>
         foreach ($routes as $routePath => $viewName) {
             $this->assertStringStartsWith('/web-security', $routePath);
+            $this->assertStringStartsNotWith('/web-security/certification', $routePath);
             $this->assertTrue(view()->exists($viewName), "Missing converted Blade view {$viewName} for {$routePath}");
             $pageRes = $this->get($routePath);
             $pageRes->assertOk("Route {$routePath} failed to render cleanly");
@@ -194,7 +193,7 @@ class AcademyCatalogAndPagesTest extends TestCase
             $this->assertStringNotContainsString('<script', strtolower($pageHtml), "Route {$routePath} must not contain <script>");
         }
 
-        // Verify POST /api/widgets contract for all 12 widget types
+        // Verify POST /api/widgets contract for all 11 active widget types
         $sqliLab = Lab::firstOrFail();
         $widgetTypes = [
             ['widgetId' => 'academy-labstatus', 'additionalData' => ['widget-lab-id' => strtoupper($sqliLab->id)]],
@@ -207,14 +206,13 @@ class AcademyCatalogAndPagesTest extends TestCase
             ['widgetId' => 'academy-launch-mystery-lab', 'additionalData' => []],
             ['widgetId' => 'academy-startlearningcta', 'additionalData' => []],
             ['widgetId' => 'academy-startlearningbanner', 'additionalData' => []],
-            ['widgetId' => 'burp-certificationstartingprice', 'additionalData' => []],
             ['widgetId' => 'burp-prostartingprice', 'additionalData' => []],
         ];
 
         $wRes = $this->postJson('/api/widgets', $widgetTypes);
         $wRes->assertOk();
         $widgets = $wRes->json();
-        $this->assertCount(12, $widgets);
+        $this->assertCount(11, $widgets);
         foreach ($widgets as $w) {
             $this->assertNotEmpty($w['Html']);
             $this->assertStringNotContainsString('<script', strtolower($w['Html']));

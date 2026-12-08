@@ -73,12 +73,6 @@ class WidgetRenderer
             ])->render();
         }
 
-        if ($widgetId === 'academy-validatecertification') {
-            $brand = e((string) (config('app.name') ?: 'SecDevLab'));
-
-            return '<div class="vla-card"><p>'.__('academy.widgets.verify_cert_html', ['brand' => $brand]).'</p></div>';
-        }
-
         if ($widgetId === 'academy-sharepage') {
             return '<div class="vla-badge-row"><a class="vla-btn vla-btn--outline vla-btn--sm" href="/cve">'.e(__('academy.widgets.cve_encyclopedia')).'</a><a class="vla-btn vla-btn--outline vla-btn--sm" href="/web-security/all-labs">'.e(__('academy.nav.all_labs')).'</a></div>';
         }
@@ -103,7 +97,7 @@ class WidgetRenderer
             ])->render();
         }
 
-        if ($widgetId === 'burp-certificationstartingprice' || $widgetId === 'burp-prostartingprice') {
+        if ($widgetId === 'burp-prostartingprice') {
             return '<span>'.e(__('academy.widgets.free_offline')).'</span>';
         }
 

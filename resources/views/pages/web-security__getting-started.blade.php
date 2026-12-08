@@ -91,7 +91,7 @@
             <div class="sdl-card">
                 <span class="sdl-step-num">04</span>
                 <h3>{{ $isId ? 'Rekam Progres & Uji Diri' : 'Track progress & review' }}</h3>
-                <p>{{ $isId ? 'Pantau statistik per kategori di dasbor Anda dan tinjau kesiapan ujian sertifikasi.' : 'Monitor category completion in your dashboard and prepare for practical assessments.' }}</p>
+                <p>{{ $isId ? 'Pantau statistik per kategori di dasbor Anda dan bandingkan peringkat di papan skor.' : 'Monitor category completion in your dashboard and compare scores on the leaderboard.' }}</p>
                 <a href="/web-security/dashboard" class="sdl-card__footer">{{ $isId ? 'Buka dasbor' : 'Dashboard' }} &rarr;</a>
             </div>
         </div>
@@ -136,7 +136,7 @@
         </div>
         <div class="vla-btn-group">
             <a href="/web-security/sql-injection" class="vla-btn vla-btn--primary">{{ $isId ? 'Pelajari SQL Injection' : 'Study SQL Injection' }}</a>
-            <a href="/web-security/certification" class="vla-btn vla-btn--outline">{{ $isId ? 'Panduan Sertifikasi' : 'Certification Guide' }}</a>
+            <a href="/web-security/all-labs" class="vla-btn vla-btn--outline">{{ $isId ? 'Semua Lab' : 'All Labs' }}</a>
         </div>
     </section>
 </div>

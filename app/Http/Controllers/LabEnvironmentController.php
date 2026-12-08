@@ -568,8 +568,14 @@ class LabEnvironmentController extends Controller
         $storeIdParam = $params['storeId'] ?? '';
         $userParam = $params['username'] ?? '';
         $commentParam = $params['comment'] ?? '';
-        $isMystery = ($params['mystery'] ?? '') === '1';
-        $revealMystery = ($params['reveal'] ?? '') === '1';
+        if (($params['mystery'] ?? '') === '1' && ! $session->isMystery()) {
+            $session->setMysteryMode(true, ($params['reveal'] ?? '') === '1');
+        } elseif (($params['reveal'] ?? '') === '1' && $session->isMystery() && ! $session->isMysteryRevealed()) {
+            $session->setMysteryMode(true, true);
+        }
+
+        $isMystery = ($params['mystery'] ?? '') === '1' || $session->isMystery();
+        $revealMystery = ($params['reveal'] ?? '') === '1' || $session->isMysteryRevealed();
 
         $defaultLandingView = $this->archetypeResolver->defaultLandingView($lab);
         $activeView = $viewParam !== ''
@@ -727,6 +733,23 @@ class LabEnvironmentController extends Controller
                 : __('academy.workbench.cart_insufficient');
         }
 
+        $loginError = '';
+        if ($isPost && $subRoute === 'login' && $userParam !== '' && ! $triggers['validLoginTriggered']) {
+            $knownUsers = ['wiener', 'carlos', 'administrator'];
+            $isKnownUser = in_array(strtolower(trim($userParam)), $knownUsers, true);
+            if ($lab->category_id === 'authentication' && preg_match('/username-enumeration|account-lock/i', $lab->href)) {
+                if (str_contains($lab->href, 'subtly-different')) {
+                    $loginError = $isKnownUser ? 'Invalid username or password' : 'Invalid username or password.';
+                } else {
+                    $loginError = $isKnownUser ? 'Incorrect password' : 'Invalid username';
+                }
+            } else {
+                $loginError = $session->uiLocale() === 'id'
+                    ? 'Nama pengguna atau kata sandi tidak valid.'
+                    : 'Invalid username or password.';
+            }
+        }
+
         $submitSolutionError = '';
         if ($subRoute === 'submit-solution' && $isPost && ! $triggers['autoSolved']) {
             $submitSolutionError = ! empty($profile['requiresSubmitAfterExfil']) && ! $triggers['exfiltrated']
@@ -793,6 +816,7 @@ class LabEnvironmentController extends Controller
             'exploitFeedback' => $exploitFeedback,
             'exploitError' => $exploitError,
             'cartMessage' => $cartMessage,
+            'loginError' => $loginError,
             'submitSolutionError' => $submitSolutionError,
             'workbenchOutput' => $workbenchOutput,
             'sessionJwt' => $sessionJwt,

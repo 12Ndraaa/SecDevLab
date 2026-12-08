@@ -9,9 +9,6 @@
         <p class="vla-muted" style="margin:0">{{ __('academy.dashboard.subtitle') }}</p>
     </div>
     <div class="vla-btn-group">
-        @auth
-            <a href="/certificate" class="vla-btn vla-btn--outline">{{ __('academy.dashboard.print_cert') }}</a>
-        @endauth
         <a href="/web-security/all-labs" class="vla-btn vla-btn--primary">{{ __('academy.nav.all_labs') }}</a>
     </div>
 </div>

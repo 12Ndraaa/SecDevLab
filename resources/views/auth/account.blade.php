@@ -10,7 +10,6 @@
             <span class="vla-role-pill {{ $user->isOwner() ? 'vla-role-pill--owner' : 'vla-role-pill--user' }}">{{ strtoupper($user->isOwner() ? __('academy.common.role_owner') : __('academy.common.role_user')) }}</span>
         </div>
         <div class="vla-btn-group">
-            <a href="/certificate" class="vla-btn vla-btn--accent vla-btn--sm">{{ __('academy.dashboard.print_cert') }}</a>
             @if ($user->isOwner())
                 <a href="/owner" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.nav.owner_panel') }}</a>
             @endif

@@ -27,7 +27,7 @@
         <div class="section theme-white">
             <div class="highlightedarea">
                 <h4>Catatan</h4>
-                <p>Anda perlu menyelesaikan lima tantangan lab misteri tingkat Practitioner sebagai persiapan ujian sertifikasi praktis. <a href="/web-security/dashboard">Buka dasbor akun untuk melihat progres Anda</a>.</p>
+                <p>Judul dan kategori kerentanan tetap disembunyikan selama Anda berpindah halaman di dalam lab hingga tantangan selesai atau Anda menekan tombol buka objektif. <a href="/web-security/dashboard">Buka dasbor akun untuk melihat progres Anda</a>.</p>
             </div>
         </div>
 
@@ -41,8 +41,8 @@
                     <h3>Papan Peringkat</h3>
                     <div class="chevron-after">Selengkapnya</div>
                 </a>
-                <a href="/web-security/certification/how-to-prepare">
-                    <h3>Panduan persiapan sertifikasi</h3>
+                <a href="/web-security/all-labs">
+                    <h3>Semua 273 lab</h3>
                     <div class="chevron-after">Selengkapnya</div>
                 </a>
             </div>
@@ -70,7 +70,7 @@
         <div class="section theme-white">
             <div class="highlightedarea">
                 <h4>Note</h4>
-                <p>You will need to complete five practitioner-level mystery lab challenges as part of preparing for the {{ config('app.name') ?: 'SecDevLab' }} Certified Practitioner exam. <a href="/web-security/dashboard">Visit your account dashboard to check your progress</a>.</p>
+                <p>The lab title and vulnerability category stay hidden while you navigate sub-pages inside the workbench until you solve the challenge or click Reveal Objective. <a href="/web-security/dashboard">Visit your account dashboard to check your progress</a>.</p>
             </div>
         </div>
 
@@ -84,8 +84,8 @@
                     <h3 cms-ignore-validation="HEADING_CAPITALIZATION">Hall of Fame</h3>
                     <div class="chevron-after">Read more</div>
                 </a>
-                <a href="/web-security/certification/how-to-prepare">
-                    <h3>Certification preparation guide</h3>
+                <a href="/web-security/all-labs">
+                    <h3>Browse all 273 labs</h3>
                     <div class="chevron-after">Read more</div>
                 </a>
             </div>

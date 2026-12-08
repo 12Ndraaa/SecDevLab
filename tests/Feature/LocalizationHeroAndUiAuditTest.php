@@ -62,8 +62,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             '/web-security/learning-paths',
             '/web-security/getting-started',
             '/web-security/getting-started/index.html',
-            '/web-security/certification',
-            '/web-security/certification/index.html',
             '/cve',
             '/cve/'.$cve->slug,
             '/web-security/dashboard',
@@ -111,9 +109,9 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             $this->assertStringNotContainsString('<script', strtolower($html), "Unexpected <script on {$path}");
         }
 
-        // Authenticated Owner / Certificate / Lab Control views use custom SecDevLab favicon & zero <script>
+        // Authenticated Owner / Lab Control views use custom SecDevLab favicon & zero <script>
         $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
-        foreach (['/certificate', '/owner', '/owner/cves'] as $authPath) {
+        foreach (['/owner', '/owner/cves'] as $authPath) {
             $authHtml = $this->actingAs($owner)->get($authPath)->assertOk()->getContent();
             $this->assertStringContainsString('/content/images/logos/secdevlab-favicon.png?v=', $authHtml, "Missing custom SecDevLab favicon on {$authPath}");
             foreach ($forbiddenAssets as $bad) {
@@ -261,9 +259,8 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('Total Lab Selesai', $accountId);
         $this->assertStringNotContainsString('Total Labs Solved:', $accountId);
 
-        $certId = $this->get('/certificate?mode=report')->assertOk()->getContent();
-        $this->assertStringContainsString('Laporan Progres Akademik Lab', $certId);
-        $this->assertStringNotContainsString('Solved Labs (', $certId);
+        $this->get('/certificate')->assertNotFound();
+        $this->get('/certificate?mode=report')->assertNotFound();
 
         $ownerDashId = $this->get('/owner')->assertOk()->getContent();
         $this->assertStringContainsString('Panel Kontrol Owner', $ownerDashId);
@@ -382,13 +379,8 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('Panduan memulai Akademi Keamanan Web', $gsIndexId);
         $this->assertStringNotContainsString('Follow us on twitter', $gsIndexId);
 
-        $certPageId = $this->get('/web-security/certification')->assertOk()->getContent();
-        $this->assertStringContainsString('Sertifikasi keamanan web', $certPageId);
-        $this->assertStringNotContainsString('What is a SecDevLab Certified Practitioner?', $certPageId);
-
-        $certIndexId = $this->get('/web-security/certification/index.html')->assertOk()->getContent();
-        $this->assertStringContainsString('Sertifikasi keamanan web', $certIndexId);
-        $this->assertStringNotContainsString('What is a SecDevLab Certified Practitioner?', $certIndexId);
+        $this->get('/web-security/certification')->assertNotFound();
+        $this->get('/web-security/certification/index.html')->assertNotFound();
 
         // Indonesian validation errors & pagination
         Auth::logout();
@@ -724,14 +716,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
                 'expected' => ['Kerentanan sisi server'],
                 'code' => [],
             ],
-            '/web-security/certification/how-to-prepare' => [
-                'expected' => ['Dapatkan Sertifikasi Burp Suite', 'Gratis (Mode Offline Lokal)'],
-                'code' => [],
-            ],
-            '/web-security/certification/practice-exam' => [
-                'expected' => ['Ujian', 'praktik'],
-                'code' => [],
-            ],
             '/web-security/credits' => [
                 'expected' => ['Siapa di balik Akademi Keamanan Web?', 'Kontribusi komunitas'],
                 'code' => [],
@@ -829,7 +813,7 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('grid-template-columns: auto 8.5ch minmax(0, 1fr);', $academyCss);
         $this->assertMatchesRegularExpression('/\.vla-hero-grid\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/s', $academyCss);
 
-        // Redesigned hub & certification & cheat-sheet routes drop legacy CSS & commercial links
+        // Redesigned hub & cheat-sheet routes drop legacy CSS & commercial links
         $redesignedRoutes = [
             '/web-security',
             '/web-security/learning-paths',
@@ -837,17 +821,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             '/web-security/getting-started/johnny-villarreal',
             '/web-security/getting-started/kamil-vavra',
             '/web-security/getting-started/andres-rauschecker',
-            '/web-security/certification',
-            '/web-security/certification/how-it-works',
-            '/web-security/certification/how-to-prepare',
-            '/web-security/certification/practice-exam',
-            '/web-security/certification/exam-hints-and-guidance',
-            '/web-security/certification/exam-hints-and-guidance/retaking-your-exam',
-            '/web-security/certification/verify-your-certification',
-            '/web-security/certification/frequently-asked-questions/index.html',
-            '/web-security/certification/how-to-prepare/practitioner-labs-prep-step-one',
-            '/web-security/certification/terms-and-conditions',
-            '/web-security/certification/terms-and-conditions/website-terms-of-use',
             '/web-security/lab-telemetry-privacy-notice',
             '/web-security/ssrf/url-validation-bypass-cheat-sheet',
         ];
@@ -910,5 +883,106 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('https://github.com/12Ndraaa/SecDevLab', $xssHtml);
         $this->assertStringContainsString('https://www.instagram.com/axlendraa/', $xssHtml);
         $this->assertStringContainsString('https://www.linkedin.com/in/axlendra-haris-sanjaya-19b8a6372/', $xssHtml);
+    }
+
+    public function test_mystery_lab_persistence_auth_wordlist_alignment_login_errors_and_zero_dead_internal_links(): void
+    {
+        $learner = User::where('email', 'user@secdevlab.local')->firstOrFail();
+
+        // 1. 100% of LabSession::CANDIDATE_PASSWORDS exist in /web-security/authentication/auth-lab-passwords
+        $passwordsPage = $this->get('/web-security/authentication/auth-lab-passwords')->assertOk()->getContent();
+        foreach (LabSession::CANDIDATE_PASSWORDS as $pwd) {
+            $this->assertMatchesRegularExpression('/\b'.preg_quote($pwd, '/').'\b/', $passwordsPage, "Candidate password '{$pwd}' missing from auth-lab-passwords");
+        }
+
+        // 2. Username-enumeration login feedback vs standard login error alert
+        $enumLab = Lab::where('href', '/web-security/authentication/password-based/lab-username-enumeration-via-different-responses')->firstOrFail();
+        $enumLaunch = $this->actingAs($learner)->get('/academy/labs/launch/'.$enumLab->id);
+        $enumBasePath = (string) parse_url((string) $enumLaunch->headers->get('Location'), PHP_URL_PATH);
+
+        $badUserHtml = $this->post($enumBasePath.'/login', ['username' => 'nonexistent_probe', 'password' => 'wrong'])->assertOk()->getContent();
+        $this->assertStringContainsString('Invalid username', $badUserHtml);
+        $this->assertStringNotContainsString('Incorrect password', $badUserHtml);
+
+        $badPassHtml = $this->post($enumBasePath.'/login', ['username' => 'carlos', 'password' => 'definitely_wrong_pass'])->assertOk()->getContent();
+        $this->assertStringContainsString('Incorrect password', $badPassHtml);
+        $this->assertStringNotContainsString('Invalid username', $badPassHtml);
+
+        $subtleLab = Lab::where('href', '/web-security/authentication/password-based/lab-username-enumeration-via-subtly-different-responses')->firstOrFail();
+        $subtleLaunch = $this->actingAs($learner)->get('/academy/labs/launch/'.$subtleLab->id);
+        $subtleBasePath = (string) parse_url((string) $subtleLaunch->headers->get('Location'), PHP_URL_PATH);
+
+        $subtleBadUser = $this->post($subtleBasePath.'/login', ['username' => 'nonexistent_probe', 'password' => 'wrong'])->assertOk()->getContent();
+        $this->assertStringContainsString('Invalid username or password.', $subtleBadUser);
+        $subtleBadPass = $this->post($subtleBasePath.'/login', ['username' => 'carlos', 'password' => 'definitely_wrong_pass'])->assertOk()->getContent();
+        $this->assertStringContainsString('Invalid username or password</div>', $subtleBadPass);
+
+        // 3. Mystery Lab persists across sub-routes without ?mystery=1, hiding title, category pill, and Back to lab description link
+        $mysteryRedirect = $this->actingAs($learner)->get('/web-security/mystery-lab-challenge/launch?category=sql-injection&level=APPRENTICE');
+        $mysteryTarget = (string) $mysteryRedirect->headers->get('Location');
+        $this->assertStringContainsString('mystery=1', $mysteryTarget);
+        $mysteryPath = (string) parse_url($mysteryTarget, PHP_URL_PATH);
+        $mysteryToken = substr($mysteryPath, 5);
+        $mysterySession = LabSession::findByToken($mysteryToken);
+        $this->assertNotNull($mysterySession);
+        $this->assertTrue($mysterySession->isMystery());
+        $mysteryLab = $mysterySession->lab;
+        $this->assertNotNull($mysteryLab);
+
+        // Navigate to /shop, /my-account, and session control WITHOUT ?mystery=1 query param -> must STILL stay in Mystery Mode!
+        foreach ([$mysteryPath, $mysteryPath.'/shop', $mysteryPath.'/my-account', "/academy/labs/session/{$mysteryToken}/control"] as $subUrl) {
+            $subHtml = $this->actingAs($learner)->get($subUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('Mystery Lab Challenge', $subHtml, "Mystery title lost on {$subUrl}");
+            $this->assertStringNotContainsString($mysteryLab->title, $subHtml, "Real lab title leaked on {$subUrl}");
+            $this->assertStringNotContainsString('>SQL injection<', $subHtml, "Category pill leaked on {$subUrl}");
+            $this->assertStringNotContainsString('href="'.$mysteryLab->href.'"', $subHtml, "Back to lab description slug leaked on {$subUrl}");
+        }
+
+        // Clicking Reveal Objective (?reveal=1) persists reveal across subsequent sub-routes
+        $revealedHtml = $this->get($mysteryPath.'?reveal=1')->assertOk()->getContent();
+        $this->assertStringContainsString($mysteryLab->title, $revealedHtml);
+        $this->assertStringContainsString('href="'.$mysteryLab->href.'"', $revealedHtml);
+        $afterRevealSubHtml = $this->get($mysteryPath.'/shop')->assertOk()->getContent();
+        $this->assertStringContainsString($mysteryLab->title, $afterRevealSubHtml);
+
+        // Normal launch clears mystery mode on that lab session
+        $normalRedirect = $this->actingAs($learner)->get('/academy/labs/launch/'.$mysteryLab->id);
+        $normalPath = (string) parse_url((string) $normalRedirect->headers->get('Location'), PHP_URL_PATH);
+        $normalHtml = $this->get($normalPath)->assertOk()->getContent();
+        $this->assertStringContainsString($mysteryLab->title, $normalHtml);
+        $this->assertStringNotContainsString('Mystery Lab Challenge', $normalHtml);
+
+        // 4. Zero dead internal links (/burp/*, /bappstore/*, /research/*, /blog/*, /certificate*, /web-security/certification*, /users/your-account)
+        //    and clean <title> & breadcrumb <span itemprop="name">SecDevLab</span> in both EN and ID
+        $deadHrefPattern = '/<a\b[^>]*\bhref=["\'](?:\/(?:burp|bappstore|research|blog|certificate)(?:[\/#?][^"\']*)?|\/web-security\/certification(?:[\/#?][^"\']*)?|\/users\/your-account|https?:\/\/(?:[a-z0-9-]+\.)*portswigger(?:-labs)?\.net(?:[\/#?][^"\']*)?)["\']/i';
+
+        foreach (['en', 'id'] as $locale) {
+            $this->post('/preferences/locale', ['locale' => $locale, 'redirect_to' => '/'])->assertRedirect('/');
+
+            foreach ([
+                '/web-security',
+                '/web-security/all-topics',
+                '/web-security/mystery-lab-challenge',
+                '/web-security/getting-started',
+                '/web-security/sql-injection',
+                '/web-security/sql-injection/union-attacks',
+                '/web-security/jwt',
+                '/web-security/race-conditions',
+                '/web-security/prototype-pollution',
+                '/web-security/cross-site-scripting/cheat-sheet',
+                '/web-security/dashboard',
+                '/users/youraccount/personaldetails',
+                $enumLab->href,
+                Lab::where('category_id', 'jwt')->firstOrFail()->href,
+                Lab::where('category_id', 'race-conditions')->firstOrFail()->href,
+            ] as $auditUrl) {
+                $html = $this->actingAs($learner)->get($auditUrl)->assertOk()->getContent();
+                $this->assertDoesNotMatchRegularExpression($deadHrefPattern, $html, "Dead or legacy href leaked on {$auditUrl} ({$locale})");
+                $this->assertStringNotContainsString('Web Security Academy |', $html, "Legacy title segment leaked on {$auditUrl} ({$locale})");
+                $this->assertStringNotContainsString('Akademi Keamanan Web |', $html, "Legacy ID title segment leaked on {$auditUrl} ({$locale})");
+                $this->assertStringNotContainsString('<span itemprop="name">Web Security Academy</span>', $html, "Legacy breadcrumb leaked on {$auditUrl} ({$locale})");
+                $this->assertStringNotContainsString('<span itemprop="name">Akademi Keamanan Web</span>', $html, "Legacy ID breadcrumb leaked on {$auditUrl} ({$locale})");
+            }
+        }
     }
 }

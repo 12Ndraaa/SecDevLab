@@ -138,9 +138,6 @@
             <a href="/cve">{{ __('academy.nav.cve') }}</a>
             <a href="/web-security/hall-of-fame">{{ __('academy.nav.leaderboard') }}</a>
             <a href="/web-security/dashboard">{{ __('academy.nav.dashboard') }}</a>
-            @auth
-                <a href="/certificate">{{ __('academy.nav.certificate') }}</a>
-            @endauth
         </div>
     </div>
 </footer>

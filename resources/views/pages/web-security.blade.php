@@ -5,7 +5,7 @@
     $brand = config('app.name') ?: 'SecDevLab';
 @endphp
 
-@section('title', ($isId ? 'Akademi Keamanan Web' : 'Web Security Academy').' | '.$brand)
+@section('title', $brand)
 
 @section('academy_body')
 <div class="sdl-page">
@@ -106,7 +106,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                 </span>
                 <h3>{{ $isId ? 'Pantau Progres & Peringkat' : 'Progress & Leaderboard' }}</h3>
-                <p>{{ $isId ? 'Rekam jumlah lab terselesaikan per tingkat kesulitan, cetak sertifikat progres lokal, dan bandingkan skor di papan peringkat.' : 'Monitor solved labs by Apprentice, Practitioner, and Expert tiers, print reports, and check the hall of fame.' }}</p>
+                <p>{{ $isId ? 'Rekam jumlah lab terselesaikan per tingkat kesulitan dan bandingkan skor di papan peringkat.' : 'Monitor solved labs by Apprentice, Practitioner, and Expert tiers and check the hall of fame.' }}</p>
                 <span class="sdl-card__footer">{{ $isId ? 'Buka dasbor' : 'Open dashboard' }} &rarr;</span>
             </a>
         </div>
@@ -128,11 +128,11 @@
                 <span class="sdl-card__footer">{{ $isId ? 'Coba lab misteri' : 'Try mystery lab' }} &rarr;</span>
             </a>
 
-            <a href="/web-security/certification" class="sdl-card">
-                <span class="sdl-badge">{{ $isId ? 'Persiapan Ujian' : 'Assessment' }}</span>
-                <h3>{{ $isId ? 'Sertifikasi & Ujian Praktik' : 'Practical Certification Guide' }}</h3>
-                <p>{{ $isId ? 'Pelajari alur persiapan ujian praktik keamanan aplikasi web dan panduan pengerjaan terstruktur.' : 'Review assessment format, methodology checklists, exam hints, and readiness criteria.' }}</p>
-                <span class="sdl-card__footer">{{ $isId ? 'Lihat panduan sertifikasi' : 'View certification guide' }} &rarr;</span>
+            <a href="/web-security/cross-site-scripting/cheat-sheet" class="sdl-card">
+                <span class="sdl-badge">{{ $isId ? 'Referensi Cepat' : 'Cheat Sheet' }}</span>
+                <h3>{{ $isId ? 'Cheat Sheet XSS Interaktif' : 'XSS Payload Reference' }}</h3>
+                <p>{{ $isId ? 'Telusuri referensi event handler, vektor tag HTML, serta teknik bypass filter lintas konteks.' : 'Browse event handlers, HTML tag vectors, and context-specific filter bypass techniques.' }}</p>
+                <span class="sdl-card__footer">{{ $isId ? 'Buka cheat sheet' : 'Open cheat sheet' }} &rarr;</span>
             </a>
 
             <a href="/cve" class="sdl-card">

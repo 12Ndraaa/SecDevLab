@@ -17,7 +17,7 @@
         <div class="vla-cta-banner__actions">
             @if($user)
                 <a class="vla-btn vla-btn--primary" href="/web-security/dashboard">{{ __('academy.nav.dashboard') }}</a>
-                <a class="vla-btn vla-btn--outline" href="/certificate">{{ __('academy.nav.certificate') }}</a>
+                <a class="vla-btn vla-btn--outline" href="/web-security/all-labs">{{ __('academy.nav.all_labs') }}</a>
             @else
                 <a class="vla-btn vla-btn--primary" href="/users/register">{{ __('academy.nav.register') }}</a>
                 <a class="vla-btn vla-btn--outline" href="/users">{{ __('academy.nav.login') }}</a>

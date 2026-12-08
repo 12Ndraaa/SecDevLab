@@ -50,6 +50,9 @@
 
         @if ($currentUser === '')
             <hr style="border:none;border-top:1px solid var(--lw-border);margin:18px 0">
+            @if (!empty($loginError))
+                <div class="lw-alert lw-alert--error">{{ $loginError }}</div>
+            @endif
             <form id="login-form" method="POST" action="{{ $basePath }}/login" class="lw-form">
                 <h4 style="margin-bottom:6px">{!! __('academy.workbench.account_login_demo_html') !!}</h4>
                 <label for="login-user">{{ __('academy.workbench.username_label') }}</label>

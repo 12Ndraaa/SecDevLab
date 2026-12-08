@@ -3,10 +3,17 @@
 @section('title', __('academy.control.page_title').' | '.config('app.name'))
 
 @section('content')
+@php
+    $hideMysterySpoilers = $session->isMystery() && !$session->isMysteryRevealed() && !$session->instance_solved;
+@endphp
 <ul class="breadcrumb-list">
     <li><a href="/">{{ __('academy.nav.home') }}</a></li>
-    <li><a href="/web-security/all-labs">{{ __('academy.nav.all_labs') }}</a></li>
-    <li><a href="{{ $lab->href }}">{{ $lab->localizedTitle() }}</a></li>
+    @if ($hideMysterySpoilers)
+        <li><a href="/web-security/mystery-lab-challenge">{{ __('academy.workbench.mystery_title') }}</a></li>
+    @else
+        <li><a href="/web-security/all-labs">{{ __('academy.nav.all_labs') }}</a></li>
+        <li><a href="{{ $lab->href }}">{{ $lab->localizedTitle() }}</a></li>
+    @endif
     <li>{{ __('academy.control.breadcrumb') }}</li>
 </ul>
 
@@ -26,7 +33,7 @@
         </span>
     </div>
 
-    <h1 style="margin-bottom:8px">{{ $lab->localizedTitle() }}</h1>
+    <h1 style="margin-bottom:8px">{{ $hideMysterySpoilers ? __('academy.workbench.mystery_title') : $lab->localizedTitle() }}</h1>
     <p class="vla-muted"><strong>{{ $archetype['label'] }}</strong>: {{ $archetype['description'] }}</p>
 
     <div class="vla-terminal-card" style="margin:18px 0">
@@ -56,7 +63,9 @@
             <button type="submit" class="vla-btn vla-btn--accent">{{ __('academy.control.renew_btn', ['minutes' => \App\Models\LabSession::ttlMinutes()]) }}</button>
         </form>
 
-        <a href="{{ $lab->href }}" class="vla-btn vla-btn--outline">{{ __('academy.control.back_desc') }}</a>
+        @if (!$hideMysterySpoilers)
+            <a href="{{ $lab->href }}" class="vla-btn vla-btn--outline">{{ __('academy.control.back_desc') }}</a>
+        @endif
     </div>
 </div>
 @endsection

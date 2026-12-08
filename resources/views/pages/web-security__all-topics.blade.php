@@ -344,41 +344,6 @@
                 @include('partials.widget', ['id' => 'academy-launch-mystery-lab'])
             </div>
 
-            <div class="section-full-width theme-grey-5 text-center">
-                <div class="container-cards-white-medium-space-between">
-                    <a href="/web-security/certification">
-                        <h3>{{ $isId ? 'Ujian sertifikasi' : 'The certification exam' }}</h3>
-                        <p>
-                            @if ($isId)
-                                Untuk meraih sertifikat praktis, peserta mengerjakan beberapa tantangan eksploitasi web berbatas waktu guna membuktikan pemahaman celah dan teknik penyelesaiannya.
-                            @else
-                                In order to become a SecDevLab Certified Practitioner, you will need to undertake (and successfully pass) a four hour exam. This exam will consist of multiple practical challenges, designed to test your knowledge of vulnerabilities as well as your ability to exploit them.
-                            @endif
-                        </p>
-                        <div class="container-columns">
-                            <div class="chevron-after">{{ $isId ? 'Lihat detail' : 'Find out more' }}</div>
-                        </div>
-                    </a>
-                </div>
-            </div>
-
-            <div class="section-full-width theme-grey-5 text-center">
-                <div class="container-cards-white-medium-space-between">
-                    <a href="/web-security/certification/practice-exam">
-                        <h3>{{ $isId ? 'Latihan ujian praktik' : 'Prepare with the practice exam' }}</h3>
-                        <div class="container-columns">
-                            <div class="chevron-after">{{ $isId ? 'Mulai latihan ujian' : 'Take practice exam' }}</div>
-                        </div>
-                    </a>
-                    <a href="/web-security/certification/how-it-works">
-                        <h3>{{ $isId ? 'Pahami alur ujian' : 'Understand the exam process' }}</h3>
-                        <div class="container-columns">
-                            <div class="chevron-after">{{ $isId ? 'Lihat detail' : 'Find out more' }}</div>
-                        </div>
-                    </a>
-                </div>
-            </div>
-
             <div class="section-full-width theme-grey-5">
                 <div class="container-cards-white-medium-space-between">
                     <a href="/web-security/dashboard">

@@ -401,6 +401,7 @@ class PageLocalization
             // Keep trailing brand name intact
             if ($i === count($parts) - 1 && $trimmed !== 'Web Security Academy') {
                 $out[] = $trimmed;
+
                 continue;
             }
             $norm = str_replace(['&#x27;', '&#39;', '&rsquo;'], "'", $trimmed);
@@ -482,7 +483,6 @@ class PageLocalization
             'llm-attacks' => ['llm-attacks.php'],
             'web-cache-deception' => ['web-cache-deception.php'],
             'learning-paths' => ['learning-paths.php'],
-            'certification' => ['certification.php'],
             default => ['hubs.php'],
         };
 

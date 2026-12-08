@@ -9,11 +9,13 @@ use App\Models\LabSession;
 use App\Models\User;
 use App\Services\LabArchetypeResolver;
 use App\Services\LabUrlService;
+use App\Services\PageLocalization;
 use App\Services\WidgetRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -238,66 +240,6 @@ class AcademyController extends Controller
         ]);
     }
 
-    public function certificate(Request $request): View
-    {
-        /** @var User $user */
-        $user = Auth::user();
-        $mode = $request->query('mode') === 'report' ? 'report' : 'certificate';
-
-        $solvedSessions = $user->labSessions()
-            ->with('lab.category')
-            ->where('solved', true)
-            ->orderByDesc('solved_at')
-            ->get();
-
-        $summary = $user->progressSummary();
-        $totalLabs = max(Lab::count(), 1);
-        $completionPct = (int) round(($summary['total_solved'] / $totalLabs) * 100);
-
-        $tier = match (true) {
-            $summary['expert'] >= 10 || $summary['total_solved'] >= 150 => __('academy.common.tier_master'),
-            $summary['practitioner'] >= 20 || $summary['total_solved'] >= 50 => __('academy.common.tier_practitioner'),
-            $summary['total_solved'] >= 10 => __('academy.common.tier_challenger'),
-            $summary['total_solved'] >= 1 => __('academy.common.tier_apprentice'),
-            default => __('academy.common.tier_enrolled'),
-        };
-
-        $verificationCode = 'VLA-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT).'-'.strtoupper(substr(hash('sha256', $user->id.'|'.$user->email.'|'.$summary['total_solved']), 0, 10));
-
-        $categories = Category::with('labs:id,category_id')->orderBy('sort_order')->get();
-        $solvedIds = $user->solvedLabIdMap();
-        $categoryBreakdown = [];
-        foreach ($categories as $cat) {
-            $total = $cat->labs->count();
-            $solved = 0;
-            foreach ($cat->labs as $lab) {
-                if (isset($solvedIds[strtolower($lab->id)])) {
-                    $solved++;
-                }
-            }
-            if ($solved > 0 || $mode === 'report') {
-                $categoryBreakdown[] = [
-                    'title' => $cat->localizedTitle(),
-                    'solved' => $solved,
-                    'total' => $total,
-                    'pct' => $total > 0 ? (int) round(($solved / $total) * 100) : 0,
-                ];
-            }
-        }
-
-        return view('certificate', [
-            'user' => $user,
-            'mode' => $mode,
-            'summary' => $summary,
-            'totalLabs' => $totalLabs,
-            'completionPct' => $completionPct,
-            'tier' => $tier,
-            'verificationCode' => $verificationCode,
-            'solvedSessions' => $solvedSessions,
-            'categoryBreakdown' => $categoryBreakdown,
-        ]);
-    }
-
     public function launchMysteryLab(Request $request, LabUrlService $urlService): RedirectResponse
     {
         $level = strtoupper((string) $request->query('level', 'ANY'));
@@ -322,6 +264,7 @@ class AcademyController extends Controller
         $userId = (int) Auth::id();
         $locale = app()->getLocale();
         $session = LabSession::forUserAndLab($userId, $lab->id, 'light', $locale);
+        $session->setMysteryMode(true, false);
 
         $target = $urlService->launchRedirectTarget($session, ['mystery' => 1], $request);
 
@@ -339,6 +282,9 @@ class AcademyController extends Controller
         $userId = (int) Auth::id();
         $locale = app()->getLocale();
         $session = LabSession::forUserAndLab($userId, $lab->id, 'light', $locale);
+        if ($session->isMystery()) {
+            $session->setMysteryMode(false, false);
+        }
 
         $target = $urlService->launchRedirectTarget($session, [], $request);
 
@@ -522,8 +468,9 @@ class AcademyController extends Controller
         if ($matchedView && view()->exists($matchedView)) {
             $rendered = view($matchedView)->render();
             if (app()->getLocale() === 'id') {
-                $rendered = \App\Services\PageLocalization::translateRenderedHtml($matchedView, $rendered);
+                $rendered = PageLocalization::translateRenderedHtml($matchedView, $rendered);
             }
+            $rendered = $this->sanitizeAcademyHtml($rendered);
 
             return response($rendered, 200, ['Content-Type' => 'text/html; charset=utf-8']);
         }
@@ -567,6 +514,7 @@ class AcademyController extends Controller
             '',
             $rawDescriptionHtml
         ) ?? $rawDescriptionHtml;
+        $cleanDescriptionHtml = $this->sanitizeAcademyHtml($cleanDescriptionHtml);
 
         $hintSections = [];
         $otherSections = [];
@@ -605,12 +553,15 @@ class AcademyController extends Controller
         $topicView = 'partials.topic-navs.'.$category->id;
         $topicAsideHtml = view()->exists($topicView) ? view($topicView)->render() : '';
         if ($topicAsideHtml !== '' && app()->getLocale() === 'id') {
-            $topicAsideHtml = \App\Services\PageLocalization::translateTopicNavHtml($category->id, $topicAsideHtml);
+            $topicAsideHtml = PageLocalization::translateTopicNavHtml($category->id, $topicAsideHtml);
             $topicAsideHtml = str_replace(
                 'Back to all topics',
                 e(__('academy.labs.back_to_topics')),
                 $topicAsideHtml
             );
+        }
+        if ($topicAsideHtml !== '') {
+            $topicAsideHtml = $this->sanitizeAcademyHtml($topicAsideHtml);
         }
 
         $pathSegments = array_values(array_filter(explode('/', $lab->href)));
@@ -668,6 +619,7 @@ class AcademyController extends Controller
     {
         $trimmed = trim($bodyHtml);
         $trimmed = preg_replace('/<iframe(?![^>]*\bloading=)/i', '<iframe loading="lazy"', $trimmed) ?? $trimmed;
+        $trimmed = $this->sanitizeAcademyHtml($trimmed);
         if (str_starts_with($trimmed, '<div class="content">')) {
             return $trimmed;
         }
@@ -675,8 +627,86 @@ class AcademyController extends Controller
         return '<div class="content">'.$trimmed.'</div>';
     }
 
+    private function sanitizeAcademyHtml(string $html): string
+    {
+        if ($html === '') {
+            return '';
+        }
+
+        $brand = (string) (config('app.name') ?: 'SecDevLab');
+
+        // 1. Rewrite legacy account href & external portswigger.net/web-security links to local routes, and clean YouTube embed origin
+        $html = str_replace('origin=https://portswigger.net&amp;', '', $html);
+        $html = str_replace('origin=https://portswigger.net&', '', $html);
+        $html = preg_replace(
+            '/\bhref=(["\'])\/users\/your-account\1/i',
+            'href=$1/users/youraccount/personaldetails$1',
+            $html
+        ) ?? $html;
+
+        $html = preg_replace(
+            '/\bhref=(["\'])https?:\/\/(?:www\.)?portswigger\.net(\/web-security\/(?!certification)[^"\']*)\1/i',
+            'href=$1$2$1',
+            $html
+        ) ?? $html;
+
+        // 2. Unwrap dead internal links (/burp/*, /bappstore/*, /research/*, /blog/*, /certificate*, /web-security/certification*)
+        //    and external commercial/sandbox portswigger(.net|-labs.net) links to plain inner HTML (preserving github.com/PortSwigger/*)
+        $html = preg_replace_callback(
+            '/<a\b[^>]*\bhref=["\'](?:\/(?:burp|bappstore|research|blog|certificate)(?:[\/#?][^"\']*)?|\/web-security\/certification(?:[\/#?][^"\']*)?|https?:\/\/(?:[a-z0-9-]+\.)*portswigger(?:-labs)?\.net(?:[\/#?][^"\']*)?)["\'][^>]*>([\s\S]*?)<\/a>/i',
+            static fn (array $m): string => $m[1],
+            $html
+        ) ?? $html;
+
+        // 3. Clean <title> legacy "Web Security Academy" / "Akademi Keamanan Web" segments
+        if (stripos($html, '<title>') !== false) {
+            $html = preg_replace_callback(
+                '/<title>([\s\S]*?)<\/title>/i',
+                static function (array $m) use ($brand): string {
+                    $rawTitle = html_entity_decode(trim($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $parts = array_map('trim', explode('|', $rawTitle));
+                    $cleaned = [];
+                    $seen = [];
+                    foreach ($parts as $part) {
+                        if ($part === '') {
+                            continue;
+                        }
+                        if (preg_match('/^(?:Web Security Academy|Akademi Keamanan Web)$/i', $part) === 1) {
+                            continue;
+                        }
+                        $part = preg_replace('/\b(?:Web Security Academy|Akademi Keamanan Web)\b/iu', $brand, $part) ?? $part;
+                        $key = mb_strtolower($part);
+                        if (! isset($seen[$key])) {
+                            $seen[$key] = true;
+                            $cleaned[] = $part;
+                        }
+                    }
+                    if ($cleaned === []) {
+                        $cleaned[] = $brand;
+                    } elseif (! isset($seen[mb_strtolower($brand)])) {
+                        $cleaned[] = $brand;
+                    }
+
+                    return '<title>'.e(implode(' | ', $cleaned)).'</title>';
+                },
+                $html
+            ) ?? $html;
+        }
+
+        // 4. Clean breadcrumb <span itemprop="name">Web Security Academy</span> -> SecDevLab
+        if (stripos($html, 'itemprop=') !== false) {
+            $html = preg_replace(
+                '/(<span\b[^>]*\bitemprop=["\']name["\'][^>]*>)\s*(?:Web Security Academy|Akademi Keamanan Web)\s*(<\/span>)/iu',
+                '$1'.e($brand).'$2',
+                $html
+            ) ?? $html;
+        }
+
+        return $html;
+    }
+
     /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return Collection<int, array<string, mixed>>
      */
     private function computeLeaderboard(?string $categoryId = null)
     {

@@ -128,15 +128,18 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $this->assertStringContainsString('35 pts', $lbHtml);
         $this->assertStringNotContainsString('<script', strtolower($lbHtml));
 
-        // Certificate & Printable Report
-        $certHtml = $this->actingAs($learner)->get('/certificate?mode=certificate')->assertOk()->getContent();
-        $this->assertStringContainsString('Demo Learner', $certHtml);
-        $this->assertStringContainsString('35 Points', $certHtml);
-        $this->assertStringContainsString('VLA-', $certHtml);
+        // Certificate feature removed -> 404, while Dashboard & Account track solved labs without /certificate links
+        $this->actingAs($learner)->get('/certificate')->assertNotFound();
+        $this->actingAs($learner)->get('/certificate?mode=report')->assertNotFound();
 
-        $reportHtml = $this->actingAs($learner)->get('/certificate?mode=report')->assertOk()->getContent();
-        $this->assertStringContainsString('Custom API Parameter Bypass', $reportHtml);
-        $this->assertStringNotContainsString('<script', strtolower($reportHtml));
+        $dashHtml = $this->actingAs($learner)->get('/web-security/dashboard')->assertOk()->getContent();
+        $this->assertStringContainsString('35', $dashHtml);
+        $this->assertStringContainsString('Custom API Parameter Bypass', $dashHtml);
+        $this->assertStringNotContainsString('/certificate', $dashHtml);
+
+        $accHtml = $this->actingAs($learner)->get('/users/youraccount/personaldetails')->assertOk()->getContent();
+        $this->assertStringContainsString('Custom API Parameter Bypass', $accHtml);
+        $this->assertStringNotContainsString('/certificate', $accHtml);
 
         // 5. Owner resets learner's progress -> leaderboard drops back to 0 pts
         $this->actingAs($owner)->post("/owner/users/{$learner->id}/reset-progress")->assertRedirect();

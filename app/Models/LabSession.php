@@ -11,9 +11,9 @@ class LabSession extends Model
     public const DEFAULT_EXECUTABLE_EXTS = ['.php', '.php5', '.phtml', '.phar'];
 
     public const CANDIDATE_PASSWORDS = [
-        'montoya', 'qwerty', '123456', 'password', 'letmein',
+        '12345678', 'qwerty', '123456', 'password', 'letmein',
         'monkey', 'dragon', 'master', 'shadow', 'mustang',
-        'welcome', 'sunshine', 'ashley', 'ninja', 'football',
+        'charlie', 'sunshine', 'ashley', 'hunter', 'football',
         'baseball', 'trustno1', 'superman', 'batman', 'iloveyou',
     ];
 
@@ -276,8 +276,36 @@ class LabSession extends Model
         $this->save();
     }
 
+    public function isMystery(): bool
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+
+        return ! empty($wb['_is_mystery']);
+    }
+
+    public function isMysteryRevealed(): bool
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+
+        return ! empty($wb['_reveal_mystery']);
+    }
+
+    public function setMysteryMode(bool $active, bool $revealed = false): void
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        if ($active) {
+            $wb['_is_mystery'] = true;
+            $wb['_reveal_mystery'] = $revealed;
+        } else {
+            unset($wb['_is_mystery'], $wb['_reveal_mystery']);
+        }
+        $this->workbench_state = ! empty($wb) ? $wb : null;
+        $this->save();
+    }
+
     public function resetState(?string $uiTheme = null, bool $rotateToken = true, ?string $uiLocale = null): void
     {
+        $wasMystery = $this->isMystery();
         $token = $rotateToken || empty($this->instance_token)
             ? self::generateInstanceToken()
             : (string) $this->instance_token;
@@ -286,6 +314,15 @@ class LabSession extends Model
         $preservedLocale = in_array($uiLocale, ['en', 'id'], true)
             ? $uiLocale
             : $this->uiLocale();
+
+        $nextWb = [];
+        if ($preservedLocale !== 'en') {
+            $nextWb['_ui_locale'] = $preservedLocale;
+        }
+        if ($wasMystery) {
+            $nextWb['_is_mystery'] = true;
+            $nextWb['_reveal_mystery'] = false;
+        }
 
         $this->fill([
             'instance_token' => $token,
@@ -299,7 +336,7 @@ class LabSession extends Model
             'session_secrets' => $secrets,
             'chat_history' => [],
             'exploit_state' => null,
-            'workbench_state' => $preservedLocale !== 'en' ? ['_ui_locale' => $preservedLocale] : null,
+            'workbench_state' => ! empty($nextWb) ? $nextWb : null,
             'ui_theme' => 'light',
         ]);
         $this->save();
