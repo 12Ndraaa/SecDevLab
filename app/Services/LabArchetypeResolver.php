@@ -172,11 +172,33 @@ class LabArchetypeResolver
         ];
     }
 
+    public const STOCK_WORKFLOW_HREFS = [
+        '/web-security/sql-injection/lab-sql-injection-with-filter-bypass-via-xml-encoding',
+        '/web-security/cross-site-scripting/dom-based/lab-document-write-sink-inside-select-element',
+        '/web-security/cors/lab-breaking-https-attack',
+    ];
+
+    public const COMMENT_WORKFLOW_HREFS = [
+        '/web-security/authentication/other-mechanisms/lab-offline-password-cracking',
+        '/web-security/logic-flaws/examples/lab-logic-flaws-authentication-bypass-via-encryption-oracle',
+        '/web-security/request-smuggling/exploiting/lab-capture-other-users-requests',
+        '/web-security/web-cache-poisoning/exploiting-design-flaws/lab-web-cache-poisoning-targeted-using-an-unknown-header',
+        '/web-security/xxe/lab-xxe-via-file-upload',
+    ];
+
     /**
      * Direct topic-feature landing view when visiting /lab/{token} with no explicit sub-route.
      */
     public function defaultLandingView(Lab $lab): string
     {
+        $href = (string) $lab->href;
+        if (in_array($href, self::STOCK_WORKFLOW_HREFS, true)) {
+            return 'product';
+        }
+        if (in_array($href, self::COMMENT_WORKFLOW_HREFS, true)) {
+            return 'blog';
+        }
+
         $cid = strtolower((string) $lab->category_id);
         $profile = is_array($lab->profile) ? $lab->profile : [];
         $requiredTarget = (string) ($profile['requiredTarget'] ?? '');

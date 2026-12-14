@@ -2,7 +2,7 @@
   "totalProfiles": 273,
   "shopLabs": 194,
   "blogLabs": 79,
-  "multiStepLabs": 31,
+  "multiStepLabs": 36,
   "profiles": {
     "d9a071d8264e85184722707ff5747bbbd77963967d1d01f1b22f5dd8252f9767": {
       "id": "d9a071d8264e85184722707ff5747bbbd77963967d1d01f1b22f5dd8252f9767",
@@ -256,8 +256,8 @@
       "difficulty": "PRACTITIONER",
       "theme": "ecommerce",
       "requiredTarget": "filter",
-      "requiresMultiStep": false,
-      "requiresLoginAfterExfil": false,
+      "requiresMultiStep": true,
+      "requiresLoginAfterExfil": true,
       "requiresSubmitAfterExfil": false,
       "productIds": [
         13,
@@ -322,8 +322,8 @@
       "difficulty": "PRACTITIONER",
       "theme": "ecommerce",
       "requiredTarget": "filter",
-      "requiresMultiStep": false,
-      "requiresLoginAfterExfil": false,
+      "requiresMultiStep": true,
+      "requiresLoginAfterExfil": true,
       "requiresSubmitAfterExfil": false,
       "productIds": [
         9,
@@ -567,8 +567,8 @@
       "difficulty": "PRACTITIONER",
       "theme": "ecommerce",
       "requiredTarget": "filter",
-      "requiresMultiStep": false,
-      "requiresLoginAfterExfil": false,
+      "requiresMultiStep": true,
+      "requiresLoginAfterExfil": true,
       "requiresSubmitAfterExfil": false,
       "productIds": [
         17,
@@ -771,8 +771,8 @@
       "difficulty": "PRACTITIONER",
       "theme": "blog",
       "requiredTarget": "cookie",
-      "requiresMultiStep": false,
-      "requiresLoginAfterExfil": false,
+      "requiresMultiStep": true,
+      "requiresLoginAfterExfil": true,
       "requiresSubmitAfterExfil": false,
       "productIds": [
         15,
@@ -1109,8 +1109,8 @@
       "difficulty": "PRACTITIONER",
       "theme": "ecommerce",
       "requiredTarget": "filter",
-      "requiresMultiStep": false,
-      "requiresLoginAfterExfil": false,
+      "requiresMultiStep": true,
+      "requiresLoginAfterExfil": true,
       "requiresSubmitAfterExfil": false,
       "productIds": [
         14,

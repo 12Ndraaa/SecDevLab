@@ -265,6 +265,7 @@ class AcademyController extends Controller
         $locale = app()->getLocale();
         $session = LabSession::forUserAndLab($userId, $lab->id, 'light', $locale);
         $session->setMysteryMode(true, false);
+        $session->setInitialHost($request->getHttpHost());
 
         $target = $urlService->launchRedirectTarget($session, ['mystery' => 1], $request);
 
@@ -285,6 +286,7 @@ class AcademyController extends Controller
         if ($session->isMystery()) {
             $session->setMysteryMode(false, false);
         }
+        $session->setInitialHost($request->getHttpHost());
 
         $target = $urlService->launchRedirectTarget($session, [], $request);
 
@@ -327,6 +329,7 @@ class AcademyController extends Controller
 
         $locale = app()->getLocale();
         $session->resetState('light', true, $locale);
+        $session->setInitialHost($request->getHttpHost());
 
         if ($request->input('return_to') === 'detail') {
             return redirect($session->lab->href)
@@ -372,6 +375,7 @@ class AcademyController extends Controller
         $locale = app()->getLocale();
         $session = LabSession::forUserAndLab($userId, $lab->id, 'light', $locale);
         $session->resetState('light', true, $locale);
+        $session->setInitialHost($request->getHttpHost());
 
         if ($request->input('return_to') === 'detail') {
             return redirect($lab->href)

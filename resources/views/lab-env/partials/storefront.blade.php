@@ -68,6 +68,10 @@
         @endif
     </div>
 
+    @if (!empty($visibleSqlError))
+        <div class="lw-alert lw-alert--error lw-mono">{{ $visibleSqlError }}</div>
+    @endif
+
     <div class="lw-card" style="margin-bottom:18px">
         @if (!empty($profile['hasSearchBox']) && empty($profile['hasCategoryFilter']))
             <form method="GET" action="{{ $basePath !== '' ? $basePath : '/' }}" class="lw-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">

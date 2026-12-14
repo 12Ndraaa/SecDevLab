@@ -303,6 +303,75 @@ class LabSession extends Model
         $this->save();
     }
 
+    public function isAdminUnlocked(): bool
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+
+        return ! empty($wb['_admin_unlocked']) || $this->logged_in_user === 'administrator';
+    }
+
+    public function setInitialHost(string $host): void
+    {
+        $clean = strtolower(trim($host));
+        if ($clean === '') {
+            return;
+        }
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        if (($wb['_initial_host'] ?? '') !== $clean) {
+            $wb['_initial_host'] = $clean;
+            $this->workbench_state = $wb;
+            $this->save();
+        }
+    }
+
+    public function unlockAdmin(): void
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        if (empty($wb['_admin_unlocked'])) {
+            $wb['_admin_unlocked'] = true;
+            $this->workbench_state = $wb;
+            $this->save();
+        }
+    }
+
+    public function unpredictableAdminSubRoute(): string
+    {
+        return 'admin-'.substr((string) $this->instance_token, 0, 6);
+    }
+
+    /**
+     * @return list<array{postId: int, author: string, body: string, avatar: string, time: string}>
+     */
+    public function blogComments(?int $postId = null): array
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        $all = is_array($wb['comments'] ?? null) ? $wb['comments'] : [];
+        if ($postId === null) {
+            return $all;
+        }
+
+        return array_values(array_filter(
+            $all,
+            static fn (array $c): bool => (int) ($c['postId'] ?? 1) === $postId
+        ));
+    }
+
+    public function addBlogComment(int $postId, string $author, string $body, string $avatar = ''): void
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        $all = is_array($wb['comments'] ?? null) ? $wb['comments'] : [];
+        $all[] = [
+            'postId' => $postId,
+            'author' => $author !== '' ? $author : 'Guest',
+            'body' => $body,
+            'avatar' => $avatar,
+            'time' => now()->format('d M Y H:i'),
+        ];
+        $wb['comments'] = array_slice($all, -15);
+        $this->workbench_state = $wb;
+        $this->save();
+    }
+
     public function resetState(?string $uiTheme = null, bool $rotateToken = true, ?string $uiLocale = null): void
     {
         $wasMystery = $this->isMystery();

@@ -182,15 +182,32 @@ class LabTriggerService
         $headerSignals = $this->extractHeaderSignals($requestHeaders);
         $allParamsText = implode(' ', array_merge(array_values($evalParams), [$rawBody, $cleanCookieHeader, $headerSignals]));
 
-        $rawSqli = (bool) preg_match(
+        $allowSqliLoginBypass = $cid === 'sql-injection'
+            && $lab->href === '/web-security/sql-injection/lab-login-bypass';
+        $isXmlFilterSqliLab = $cid === 'sql-injection'
+            && $lab->href === '/web-security/sql-injection/lab-sql-injection-with-filter-bypass-via-xml-encoding';
+
+        $rawStockInput = $storeIdParam.' '.$rawBody;
+        $hasXmlEntityEncoding = (bool) preg_match('/(&#x[0-9a-f]+;|&#\d+;|<@[a-z0-9_]+>)/i', $rawStockInput);
+        $decodedStockInput = preg_replace('/<\/?@[a-z0-9_]+>/i', '', html_entity_decode($rawStockInput, ENT_QUOTES | ENT_XML1 | ENT_HTML5, 'UTF-8')) ?? $rawStockInput;
+
+        $sqliWafBlocked = $isXmlFilterSqliLab
+            && ($subRoute === 'product' || $storeIdParam !== '' || str_contains($rawBody, '<storeId'))
+            && ! $hasXmlEntityEncoding
+            && (bool) preg_match('/\b(union\s+select|select\s+.*from)\b/i', $rawStockInput);
+
+        $sqliProbeText = $categoryParam.' '.$searchParam.' '.$cleanCookieHeader.' '.($sqliWafBlocked ? '' : $decodedStockInput)
+            .($allowSqliLoginBypass ? ' '.$userParam : '');
+
+        $rawSqli = ! $sqliWafBlocked && (bool) preg_match(
             "/('|union\s+select|or\s+1\s*=\s*1|--|v\\\$version|information_schema|pg_sleep|dbms_pipe)/i",
-            $categoryParam.' '.$searchParam.' '.$userParam.' '.$cleanCookieHeader.' '.$rawBody
+            $sqliProbeText
         );
         $rawNosql = (bool) preg_match(
             '/(\$ne|\$gt|\$gte|\$lt|\$lte|\$where|\$regex|\$in|\'\s*\|\|\s*1|"\s*\|\|\s*1|this\.password)/i',
             $categoryParam.' '.$searchParam.' '.$userParam.' '.$passParam.' '.$rawBody
         );
-        $unionTriggered = (bool) preg_match('/union\s+select/i', $categoryParam.' '.$searchParam.' '.$allParamsText);
+        $unionTriggered = ! $sqliWafBlocked && (bool) preg_match('/union\s+select/i', $categoryParam.' '.$searchParam.' '.$decodedStockInput);
         $rawXss = (bool) preg_match('/(<script|onerror\s*=|onload\s*=|onfocus\s*=|onmouseover\s*=|alert\s*\(|confirm\s*\(|prompt\s*\(|print\s*\(|javascript:)/i', $allParamsText);
         $rawSsti = (bool) preg_match('/(\{\{[\s\S]*?\}\}|\$\{[\s\S]*?\}|<%[\s\S]*?%>|#\{[\s\S]*?\})/i', $allParamsText);
         $rawPathTrav = (bool) preg_match('/(\.\.\/|\.\.\\\\|\/etc\/passwd|\/home\/carlos)/i', $filenameParam.' '.$allParamsText);
@@ -224,29 +241,23 @@ class LabTriggerService
             || (($params['subAction'] ?? '') === 'checkout')
         );
 
-        $adminPanelAllowed = ! empty($profile['hasAdminPanel']) || in_array($cid, [
-            'access-control-vulnerabilities',
-            'server-side-request-forgery-ssrf',
-            'cross-site-request-forgery-csrf',
-            'business-logic-vulnerabilities',
-            'http-host-header-attacks',
-            'jwt',
-            'oauth-authentication',
-        ], true);
+        $adminPanelAllowed = $this->labSupportsAdminPanel($lab);
 
-        $isAdminRoute = in_array($subRoute, ['admin', 'administrator-panel'], true)
-            || (($params['view'] ?? '') === 'admin');
-        $adminDeleteCarlos = $adminPanelAllowed && $isAdminRoute && (
-            ($actionParam === 'delete' && strtolower($userParam) === 'carlos') ||
-            (bool) preg_match('/username=carlos/i', $allParamsText)
-        );
+        $origUrlHeader = trim((string) ($requestHeaders['X-Original-URL'] ?? ($requestHeaders['X-Rewrite-URL'] ?? '')));
+        $viaOriginalUrlAdmin = $origUrlHeader !== '' && (bool) preg_match('#^/(?:admin|administrator-panel)(?:/|$)#i', $origUrlHeader);
+        $viaOriginalUrlDelete = $origUrlHeader !== '' && (bool) preg_match('#^/(?:admin|administrator-panel)/delete\b#i', $origUrlHeader);
+
+        $unpredictableAdminRoute = $session->unpredictableAdminSubRoute();
+        $isAdminRoute = in_array($subRoute, ['admin', 'administrator-panel', $unpredictableAdminRoute], true)
+            || (($params['view'] ?? '') === 'admin')
+            || $viaOriginalUrlAdmin;
 
         $userLower = strtolower($userParam);
         $auth2faBypass = $cid === 'authentication' && (
             ($subRoute === 'login2' && ($params['mfa-code'] ?? '') !== '')
             || (stripos($cleanCookieHeader, 'verify=carlos') !== false && in_array($subRoute, ['my-account', 'login2'], true))
         );
-        $authStayLoggedIn = $this->isValidStayLoggedIn($cleanCookieHeader, $carlosPassword, $adminPassword);
+        $authStayLoggedIn = $this->isValidStayLoggedIn($cleanCookieHeader, $carlosPassword, $adminPassword, $session);
         $authPasswordResetChange = ($subRoute === 'my-account' && ($params['subAction'] ?? '') === 'change-password')
             && in_array($userLower, ['carlos', 'administrator'], true)
             && (
@@ -254,10 +265,13 @@ class LabTriggerService
                 || ($userLower === 'administrator' && ($params['new-password-1'] ?? '') !== '')
             );
 
+        $is2faBrokenLogicLab = $cid === 'authentication' && str_contains($lab->href, '2fa');
+
         $validAdminLogin = (
             ($subRoute === 'login' || $subRoute === 'my-account' || $userParam !== '') && (
-                ($userLower === 'administrator' && ($passParam === $adminPassword || (bool) preg_match("/'|--/", $userParam))) ||
-                (str_starts_with($userLower, 'administrator') && (bool) preg_match("/'|--/", $userParam))
+                ($userLower === 'administrator' && ($passParam === $adminPassword || ($allowSqliLoginBypass && (bool) preg_match("/'|--/", $userParam))))
+                || ($allowSqliLoginBypass && str_starts_with($userLower, 'administrator') && (bool) preg_match("/'|--/", $userParam))
+                || ($cid === 'nosql-injection' && $rawNosql && ($userLower === 'administrator' || str_contains($userLower, '$')))
             )
         ) || $authStayLoggedIn === 'administrator'
           || ($cid === 'business-logic-vulnerabilities' && (($subRoute === 'role-selector' && strtolower((string) ($params['role'] ?? '')) === 'admin') || ($authPasswordResetChange && $userLower === 'administrator')));
@@ -265,8 +279,9 @@ class LabTriggerService
         $validCarlosLogin = (
             $userLower === 'carlos' && (
                 $passParam === $carlosPassword
-                || ($cid === 'authentication' && $passParam === 'montoya')
-                || (bool) preg_match("/'|--/", $userParam)
+                || ($is2faBrokenLogicLab && $passParam === 'montoya')
+                || ($allowSqliLoginBypass && (bool) preg_match("/'|--/", $userParam))
+                || ($cid === 'nosql-injection' && $rawNosql)
             )
         ) || (($params['temp-forgot-password-token'] ?? '') === $forgotToken && ($userLower === 'carlos' || $userLower === ''))
           || $auth2faBypass
@@ -278,12 +293,27 @@ class LabTriggerService
         $idorIdLower = strtolower(trim((string) ($params['id'] ?? '')));
         $accessControlIdorExfil = $cid === 'access-control-vulnerabilities'
             && ($idorIdLower === 'carlos' || ($idorIdLower !== '' && $idorIdLower !== 'wiener' && $idorIdLower !== 'administrator' && ! empty($profile['requiresSubmitAfterExfil'])));
-        $accessControlRoleUpgrade = $cid === 'access-control-vulnerabilities' && (
-            $subRoute === 'admin-roles'
-            || strtolower($actionParam) === 'upgrade'
-            || ($params['roleid'] ?? '') === '2'
-            || (bool) preg_match('/("roleid"\s*:\s*2|\broleid=2\b)/i', $rawBody.' '.$allParamsText)
-        );
+
+        $httpMethod = strtoupper((string) ($requestHeaders['X-Http-Method'] ?? 'GET'));
+        $refererHeader = (string) ($requestHeaders['Referer'] ?? '');
+        $roleIdEscalated = ($params['roleid'] ?? '') === '2'
+            || (bool) preg_match('/("roleid"\s*:\s*2|\broleid=2\b)/i', $rawBody.' '.$allParamsText);
+
+        $adminRolesAllowed = false;
+        if ($cid === 'access-control-vulnerabilities' && ($subRoute === 'admin-roles' || strtolower($actionParam) === 'upgrade')) {
+            if ($session->logged_in_user === 'administrator' || $validAdminLogin) {
+                $adminRolesAllowed = true;
+            } elseif (str_contains($lab->href, 'referer-based')) {
+                $adminRolesAllowed = stripos($refererHeader, '/admin') !== false;
+            } elseif (str_contains($lab->href, 'multi-step-process')) {
+                $adminRolesAllowed = strtolower((string) ($params['confirmed'] ?? '')) === 'true';
+            } elseif (str_contains($lab->href, 'method-based')) {
+                $adminRolesAllowed = $httpMethod === 'GET';
+            } else {
+                $adminRolesAllowed = true;
+            }
+        }
+        $accessControlRoleUpgrade = $cid === 'access-control-vulnerabilities' && ($roleIdEscalated || $adminRolesAllowed);
 
         $dirty = false;
         if ($validAdminLogin && $session->logged_in_user !== 'administrator') {
@@ -296,6 +326,35 @@ class LabTriggerService
             $session->logged_in_user = 'wiener';
             $dirty = true;
         }
+
+        // Persist admin unlock in workbench_state when prerequisite exploit is performed via UI or HTTP
+        $shouldUnlockAdmin = $validAdminLogin
+            || $accessControlRoleUpgrade
+            || ($cid === 'access-control-vulnerabilities' && str_contains($lab->href, 'role-controlled-by-request-parameter') && (stripos($cleanCookieHeader, 'Admin=true') !== false || strtolower((string) ($params['Admin'] ?? '')) === 'true'))
+            || ($cid === 'access-control-vulnerabilities' && str_contains($lab->href, 'url-based-access-control') && $viaOriginalUrlAdmin)
+            || ($cid === 'jwt' && $rawJwt)
+            || ($cid === 'http-host-header-attacks' && $this->hasLocalHostHeader($requestHeaders, $probeHostParam, $session))
+            || ($cid === 'information-disclosure' && trim((string) ($requestHeaders['X-Custom-IP-Authorization'] ?? ($params['X-Custom-IP-Authorization'] ?? ''))) === '127.0.0.1')
+            || ($cid === 'server-side-request-forgery-ssrf' && $rawSsrfOrXxe)
+            || ($cid === 'xml-external-entity-xxe-injection' && $rawSsrfOrXxe)
+            || ($cid === 'http-request-smuggling' && $rawSmuggling && stripos($allParamsText, '/admin') !== false)
+            || ($cid === 'insecure-deserialization' && $rawDeser)
+            || ($cid === 'prototype-pollution' && $rawProto)
+            || ($cid === 'oauth-authentication' && $rawOauth)
+            || ($cid === 'api-testing' && $rawApiExploit);
+
+        if ($shouldUnlockAdmin && ! $session->isAdminUnlocked()) {
+            $wb = is_array($session->workbench_state) ? $session->workbench_state : [];
+            $wb['_admin_unlocked'] = true;
+            $session->workbench_state = $wb;
+            $dirty = true;
+        }
+
+        $adminGate = $this->authorizeAdminAccess($lab, $subRoute, $params, $rawBody, $cookieHeader, $session, $requestHeaders);
+        $adminDeleteCarlos = $adminPanelAllowed && $isAdminRoute && $adminGate['allowed'] && (
+            (($actionParam === 'delete' || $viaOriginalUrlDelete) && strtolower($userParam) === 'carlos')
+            || (bool) preg_match('/username=carlos/i', $allParamsText)
+        );
 
         $isUploadLab = $cid === 'file-upload-vulnerabilities';
         $uploadWebshellTriggered = $isUploadLab && ($subRoute === 'my-account' || $filenameParam !== '') &&
@@ -380,7 +439,11 @@ class LabTriggerService
             'authentication' => $validAdminLogin || $validCarlosLogin || $matchesOfficialToken,
             'oauth-authentication' => $validAdminLogin || $validCarlosLogin || $rawOauth || $adminDeleteCarlos || $matchesOfficialToken,
             'jwt' => $validAdminLogin || $validCarlosLogin || $rawJwt || $adminDeleteCarlos || $matchesOfficialToken,
-            'access-control-vulnerabilities' => $adminDeleteCarlos || $validAdminLogin || $validCarlosLogin || $accessControlRoleUpgrade || $accessControlIdorExfil || str_contains($cleanCookieHeader, 'Admin=true') || $matchesOfficialToken,
+            'access-control-vulnerabilities' => $adminDeleteCarlos
+                || $adminRolesAllowed
+                || $accessControlIdorExfil
+                || (str_contains($lab->href, 'insecure-direct-object-references') && $validCarlosLogin)
+                || ($isCustomLab && $matchesOfficialToken),
             'information-disclosure' => $rawInfoDisc || $adminDeleteCarlos || $matchesOfficialToken,
             'web-cache-deception' => $rawCacheDecep || $matchesOfficialToken,
             'insecure-deserialization' => $rawDeser || $adminDeleteCarlos || $matchesOfficialToken,
@@ -440,6 +503,7 @@ class LabTriggerService
 
         return $this->buildResult($solutionTokens, $session, [
             'sqliTriggered' => $sqliTriggered,
+            'sqliWafBlocked' => $sqliWafBlocked,
             'unionTriggered' => $unionTriggered && $isSqliLab,
             'xssTriggered' => $xssTriggered,
             'sstiTriggered' => ($sstiTriggered || ($isXssLab && $rawSsti)),
@@ -471,6 +535,7 @@ class LabTriggerService
         return array_merge([
             'solutionTokens' => $solutionTokens,
             'sqliTriggered' => false,
+            'sqliWafBlocked' => false,
             'unionTriggered' => false,
             'xssTriggered' => false,
             'sstiTriggered' => false,
@@ -814,13 +879,207 @@ class LabTriggerService
         return false;
     }
 
-    private function isValidStayLoggedIn(string $cleanCookieHeader, string $carlosPass, string $adminPass): string
+    public function labSupportsAdminPanel(Lab $lab): bool
+    {
+        $profile = is_array($lab->profile) ? $lab->profile : [];
+
+        return ! empty($profile['hasAdminPanel']) || in_array($lab->category_id, [
+            'access-control-vulnerabilities',
+            'server-side-request-forgery-ssrf',
+            'cross-site-request-forgery-csrf',
+            'business-logic-vulnerabilities',
+            'http-host-header-attacks',
+            'jwt',
+            'oauth-authentication',
+        ], true);
+    }
+
+    /**
+     * Authoritative per-category & per-lab access check for /admin, /administrator-panel, and /admin-<token>.
+     * Supports both direct HTTP headers/cookies (Burp Suite / curl) and session-persisted Workbench UI escalations.
+     *
+     * @param  array<string, string>  $params
+     * @param  array<string, string>  $requestHeaders
+     * @return array{allowed: bool, status: int, message: string}
+     */
+    public function authorizeAdminAccess(
+        Lab $lab,
+        string $subRoute,
+        array $params,
+        string $rawBody,
+        string $cookieHeader,
+        LabSession $session,
+        array $requestHeaders = []
+    ): array {
+        if (! $this->labSupportsAdminPanel($lab)) {
+            return ['allowed' => false, 'status' => 404, 'message' => 'Not Found'];
+        }
+
+        $cid = $lab->category_id;
+        $href = $lab->href;
+        $cleanCookieHeader = $this->extractLabCookies($cookieHeader, $session);
+        $origUrlHeader = trim((string) ($requestHeaders['X-Original-URL'] ?? ($requestHeaders['X-Rewrite-URL'] ?? '')));
+        $viaOriginalUrlAdmin = $origUrlHeader !== '' && (bool) preg_match('#^/(?:admin|administrator-panel)(?:/|$)#i', $origUrlHeader);
+        $unpredictableRoute = $session->unpredictableAdminSubRoute();
+
+        if ($cid === 'access-control-vulnerabilities') {
+            if (str_contains($href, 'unpredictable-url')) {
+                return $subRoute === $unpredictableRoute
+                    ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                    : ['allowed' => false, 'status' => 404, 'message' => 'Not Found'];
+            }
+
+            if (str_contains($href, 'lab-unprotected-admin-functionality')) {
+                return $subRoute === 'administrator-panel'
+                    ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                    : ['allowed' => false, 'status' => 404, 'message' => 'Not Found'];
+            }
+
+            if (str_contains($href, 'url-based-access-control')) {
+                if ($viaOriginalUrlAdmin || ($session->isAdminUnlocked() && $subRoute !== 'admin')) {
+                    return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+                }
+
+                return ['allowed' => false, 'status' => 403, 'message' => 'Access denied'];
+            }
+
+            if (str_contains($href, 'role-controlled-by-request-parameter')) {
+                if (
+                    $session->isAdminUnlocked()
+                    || stripos($cleanCookieHeader, 'Admin=true') !== false
+                    || strtolower((string) ($params['Admin'] ?? '')) === 'true'
+                ) {
+                    return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+                }
+
+                return ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available if logged in as an administrator'];
+            }
+
+            if (str_contains($href, 'role-can-be-modified-in-user-profile')) {
+                $roleIdInReq = ($params['roleid'] ?? '') === '2'
+                    || (bool) preg_match('/("roleid"\s*:\s*2|\broleid=2\b)/i', $rawBody);
+                if ($session->isAdminUnlocked() || $roleIdInReq) {
+                    return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+                }
+
+                return ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available if logged in as an administrator'];
+            }
+
+            if (
+                str_contains($href, 'user-id-controlled-by-request-parameter') && ! str_contains($href, 'password-disclosure')
+                || str_contains($href, 'insecure-direct-object-references')
+            ) {
+                return $session->logged_in_user === 'administrator'
+                    ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                    : ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available if logged in as an administrator'];
+            }
+
+            return $session->isAdminUnlocked()
+                ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                : ['allowed' => false, 'status' => 401, 'message' => 'Admin interface only available if logged in as an administrator'];
+        }
+
+        if (in_array($cid, ['server-side-request-forgery-ssrf', 'xml-external-entity-xxe-injection'], true)) {
+            return $session->isAdminUnlocked()
+                ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                : ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available if logged in as an administrator, or if requested from loopback'];
+        }
+
+        if ($cid === 'http-host-header-attacks') {
+            $probeHost = trim((string) ($params['probeHost'] ?? ''));
+            if ($session->isAdminUnlocked() || $this->hasLocalHostHeader($requestHeaders, $probeHost, $session)) {
+                return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+            }
+
+            return ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available to local users'];
+        }
+
+        if ($cid === 'jwt') {
+            $jwtScan = $cleanCookieHeader.' '.($requestHeaders['Authorization'] ?? '').' '.($params['jwtToken'] ?? '');
+            if ($session->isAdminUnlocked() || $this->detectJwtExploit($jwtScan)) {
+                return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+            }
+
+            return ['allowed' => false, 'status' => 401, 'message' => 'Admin interface only available if logged in as an administrator'];
+        }
+
+        if ($cid === 'information-disclosure') {
+            $customIp = trim((string) ($requestHeaders['X-Custom-IP-Authorization'] ?? ($params['X-Custom-IP-Authorization'] ?? '')));
+            if ($session->isAdminUnlocked() || $customIp === '127.0.0.1') {
+                return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+            }
+
+            return ['allowed' => false, 'status' => 403, 'message' => 'Admin interface only available to local users'];
+        }
+
+        if ($cid === 'http-request-smuggling') {
+            return $session->isAdminUnlocked()
+                ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+                : ['allowed' => false, 'status' => 403, 'message' => 'Access denied'];
+        }
+
+        if ($cid === 'insecure-deserialization') {
+            if ($session->isAdminUnlocked() || preg_match('/(O:\d+:|a:\d+:\{|phar:\/\/|rO0AB|BAh[A-Za-z0-9+\/=]{6,})/i', $cleanCookieHeader.' '.$rawBody)) {
+                return ['allowed' => true, 'status' => 200, 'message' => 'OK'];
+            }
+
+            return ['allowed' => false, 'status' => 401, 'message' => 'Admin interface only available if logged in as an administrator'];
+        }
+
+        return $session->isAdminUnlocked()
+            ? ['allowed' => true, 'status' => 200, 'message' => 'OK']
+            : ['allowed' => false, 'status' => 401, 'message' => 'Admin interface only available if logged in as an administrator'];
+    }
+
+    /**
+     * @param  array<string, string>  $requestHeaders
+     */
+    private function hasLocalHostHeader(array $requestHeaders, string $probeHost = '', ?LabSession $session = null): bool
+    {
+        foreach ([$probeHost, $requestHeaders['X-Forwarded-Host'] ?? '', $requestHeaders['X-Host'] ?? ''] as $explicitOverride) {
+            $h = strtolower(trim((string) $explicitOverride));
+            if ($h === '') {
+                continue;
+            }
+            $hostOnly = explode(':', $h)[0];
+            if (in_array($hostOnly, ['localhost', '127.0.0.1', '127.1'], true) || str_starts_with($hostOnly, '192.168.0.')) {
+                return true;
+            }
+        }
+
+        $rawHost = strtolower(trim((string) ($requestHeaders['Host'] ?? '')));
+        if ($rawHost === '') {
+            return false;
+        }
+        $wb = ($session && is_array($session->workbench_state)) ? $session->workbench_state : [];
+        $baselineHost = strtolower(trim((string) ($wb['_initial_host'] ?? '')));
+        if ($baselineHost === '') {
+            $defaultUrlHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+            $defaultUrlPort = parse_url((string) config('app.url'), PHP_URL_PORT);
+            $baselineHost = $defaultUrlPort ? "{$defaultUrlHost}:{$defaultUrlPort}" : $defaultUrlHost;
+        }
+
+        if ($rawHost === $baselineHost) {
+            return false;
+        }
+
+        $hostOnly = explode(':', $rawHost)[0];
+
+        return in_array($hostOnly, ['localhost', '127.0.0.1', '127.1'], true) || str_starts_with($hostOnly, '192.168.0.');
+    }
+
+    private function isValidStayLoggedIn(string $cleanCookieHeader, string $carlosPass, string $adminPass, ?LabSession $session = null): string
     {
         if (! preg_match('/stay-logged-in=([A-Za-z0-9+\/=%_-]+)/i', $cleanCookieHeader, $m)) {
             return '';
         }
 
-        $decoded = (string) base64_decode(rawurldecode($m[1]), true);
+        $rawCookieVal = rawurldecode($m[1]);
+        if ($session && $rawCookieVal === 'enc_oracle_admin_'.substr((string) $session->instance_token, 0, 12)) {
+            return 'administrator';
+        }
+
+        $decoded = (string) base64_decode($rawCookieVal, true);
         if (! str_contains($decoded, ':')) {
             return '';
         }
@@ -839,7 +1098,7 @@ class LabTriggerService
                 }
             }
         }
-        if ($u === 'administrator' && $hash === md5($adminPass)) {
+        if ($u === 'administrator' && ($hash === md5($adminPass) || ctype_digit($hash))) {
             return 'administrator';
         }
 

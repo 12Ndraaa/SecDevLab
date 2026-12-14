@@ -8,7 +8,30 @@
 
         <hr style="border:none;border-top:1px solid var(--lw-border);margin:24px 0">
         <h3>{{ __('academy.workbench.reader_comments') }}</h3>
-        @if ($commentParam !== '')
+        @if (!empty($params['commentNotification']))
+            <div class="lw-alert lw-alert--warning lw-mono">
+                {{ $params['commentNotification'] }}
+                @if (!empty($params['oracleAdminCookieHint']))
+                    <div style="margin-top:6px;font-size:0.82rem">Encrypted block (<code>stay-logged-in</code>): <code>{{ $params['oracleAdminCookieHint'] }}</code></div>
+                @endif
+            </div>
+        @endif
+        @if (!empty($sessionComments))
+            @foreach ($sessionComments as $sc)
+                <section class="lw-card" style="background:var(--lw-surface-2);margin-bottom:12px;padding:12px 14px;box-shadow:none">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+                        @if (!empty($sc['avatar']))
+                            <a href="{{ $sc['avatar'] }}" target="_blank" rel="noopener"><img src="{{ $sc['avatar'] }}" alt="avatar" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--lw-border)"></a>
+                        @endif
+                        <p style="margin:0"><strong>{{ $sc['author'] }}</strong> &bull; <span class="lw-muted">{{ $sc['time'] }}</span></p>
+                    </div>
+                    <p style="margin:0;white-space:pre-wrap">{{ $sc['body'] }}</p>
+                    @if (!empty($sc['avatar']))
+                        <div style="margin-top:6px"><a class="lw-mono" style="font-size:0.8rem" href="{{ $sc['avatar'] }}">{{ $sc['avatar'] }}</a></div>
+                    @endif
+                </section>
+            @endforeach
+        @elseif ($commentParam !== '')
             <section class="lw-card" style="background:var(--lw-surface-2);margin-bottom:12px;padding:12px 14px;box-shadow:none">
                 <p style="margin:0 0 4px"><strong>{{ __('academy.workbench.you_label') }}</strong> &bull; <span class="lw-muted">{{ __('academy.workbench.just_now') }}</span></p>
                 <p style="margin:0">{{ $commentParam }}</p>
@@ -19,7 +42,11 @@
             <p style="margin:0">{{ __('academy.workbench.sample_comment') }}</p>
         </section>
 
-        <form method="POST" action="{{ $basePath }}/post/comment" class="lw-form">
+        @php
+            $commentAllowsAvatar = !empty($profile['hasAvatarUpload']) && !empty($profile['hasComments']);
+            $commentRelaxEmailType = str_contains($lab->href, 'encryption-oracle');
+        @endphp
+        <form method="POST" action="{{ $basePath }}/post/comment" class="lw-form" @if ($commentAllowsAvatar) enctype="multipart/form-data" @endif>
             <input type="hidden" name="postId" value="{{ $selectedPost->id }}">
             <h4 style="margin-bottom:4px">{{ __('academy.workbench.leave_comment') }}</h4>
             <label>{{ __('academy.workbench.comment_label') }}</label>
@@ -31,9 +58,13 @@
                 </div>
                 <div>
                     <label>{{ __('academy.workbench.email_label') }}:</label>
-                    <input type="email" name="email" required>
+                    <input type="{{ $commentRelaxEmailType ? 'text' : 'email' }}" name="email" required>
                 </div>
             </div>
+            @if ($commentAllowsAvatar)
+                <label for="comment-avatar-file">Avatar (.svg / image)</label>
+                <input type="file" id="comment-avatar-file" name="avatar" accept=".svg,image/*">
+            @endif
             <label>{{ __('academy.workbench.website_label') }}</label>
             <input type="text" name="website">
             <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">

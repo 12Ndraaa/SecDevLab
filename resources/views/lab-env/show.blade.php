@@ -138,17 +138,33 @@
 </div>
 
 <main class="lw-shell">
+    @php
+        $adminRouteSegment = match (true) {
+            str_contains($lab->href, 'unpredictable-url') => $session->unpredictableAdminSubRoute(),
+            str_contains($lab->href, 'lab-unprotected-admin-functionality') => 'administrator-panel',
+            default => 'admin',
+        };
+    @endphp
+    @if (str_contains($lab->href, 'unpredictable-url'))
+        <!-- Admin panel endpoint: {{ $basePath }}/{{ $session->unpredictableAdminSubRoute() }} -->
+    @endif
     <nav class="lw-subnav" aria-label="{{ __('academy.workbench.nav_aria') }}">
         <div class="lw-subnav__links">
             <a href="{{ $basePath !== '' ? $basePath : '/' }}" class="{{ $activeView === $defaultLandingView ? 'is-active' : '' }}">{{ __('academy.workbench.nav_home') }}</a>
-            @if ($archetype === 'storefront' || !empty($profile['hasCategoryFilter']))
+            @if ($archetype === 'storefront' || !empty($profile['hasCategoryFilter']) || !empty($profile['hasStockCheck']))
                 <a href="{{ $basePath }}/shop" class="{{ $activeView === 'shop' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_storefront') }}</a>
+            @endif
+            @if ($defaultLandingView === 'blog' || (!empty($profile['hasComments']) && $archetype !== 'editorial'))
+                <a href="{{ $basePath }}/blog" class="{{ in_array($activeView, ['blog', 'post'], true) ? 'is-active' : '' }}">Blog</a>
+            @endif
+            @if ($archetype === 'http-inspector' && $defaultLandingView !== 'http-inspector')
+                <a href="{{ $basePath }}/inspector" class="{{ $activeView === 'http-inspector' ? 'is-active' : '' }}">HTTP Inspector</a>
             @endif
             @if (!empty($profile['hasLiveChat']))
                 <a href="{{ $basePath }}/chat" class="{{ $activeView === 'chat' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_live_chat') }}</a>
             @endif
-            @if (!empty($profile['hasAdminPanel']) && ($currentUser === 'administrator' || $validLoginTriggered || str_contains($cookieHeader, 'Admin=true')))
-                <a href="{{ $basePath }}/admin" class="{{ $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
+            @if (!empty($profile['hasAdminPanel']) && ($session->isAdminUnlocked() || str_contains($cookieHeader, 'Admin=true')))
+                <a href="{{ $basePath }}/{{ $adminRouteSegment }}" class="{{ $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
             @endif
             @if (!empty($profile['hasMyAccount']))
                 <a href="{{ $basePath }}/my-account" class="{{ in_array($activeView, ['my-account', 'login', 'account', 'media-portal'], true) ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_account') }}</a>
@@ -195,11 +211,11 @@
                         <tbody>
                             <tr>
                                 <td><strong>carlos</strong></td>
-                                <td><a class="lw-btn lw-btn--primary" href="{{ $basePath }}/admin/delete?username=carlos">{{ __('academy.workbench.delete_btn') }}</a></td>
+                                <td><a class="lw-btn lw-btn--primary" href="{{ $basePath }}/{{ $adminRouteSegment }}/delete?username=carlos">{{ __('academy.workbench.delete_btn') }}</a></td>
                             </tr>
                             <tr>
                                 <td><strong>wiener</strong></td>
-                                <td><a class="lw-btn" href="{{ $basePath }}/admin/delete?username=wiener">{{ __('academy.workbench.delete_btn') }}</a></td>
+                                <td><a class="lw-btn" href="{{ $basePath }}/{{ $adminRouteSegment }}/delete?username=wiener">{{ __('academy.workbench.delete_btn') }}</a></td>
                             </tr>
                         </tbody>
                     </table>

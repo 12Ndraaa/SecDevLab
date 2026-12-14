@@ -142,19 +142,66 @@ class LabEnvironmentController extends Controller
                 abort(404, __('academy.workbench.feature_no_email'));
             }
         }
-        if (in_array($subRoute, ['admin', 'administrator-panel'], true) || ($params['view'] ?? '') === 'admin') {
-            $adminAllowed = ! empty($profile['hasAdminPanel']) || in_array($lab->category_id, [
-                'access-control-vulnerabilities',
-                'server-side-request-forgery-ssrf',
-                'cross-site-request-forgery-csrf',
-                'business-logic-vulnerabilities',
-                'http-host-header-attacks',
-                'jwt',
-                'oauth-authentication',
-            ], true);
-            if (! $adminAllowed) {
+        $unpredictableAdminRoute = $session->unpredictableAdminSubRoute();
+        $origUrlHeader = trim((string) ($requestHeaders['X-Original-URL'] ?? ($requestHeaders['X-Rewrite-URL'] ?? '')));
+        $viaOriginalUrlAdmin = $origUrlHeader !== '' && (bool) preg_match('#^/(?:admin|administrator-panel)(?:/|$)#i', $origUrlHeader);
+        $isAdminSubRoute = in_array($subRoute, ['admin', 'administrator-panel', $unpredictableAdminRoute], true)
+            || ($subRoute !== 'admin-roles' && str_starts_with($subRoute, 'admin-'))
+            || (($params['view'] ?? '') === 'admin')
+            || $viaOriginalUrlAdmin;
+
+        $wbInit = is_array($session->workbench_state) ? $session->workbench_state : [];
+        if (empty($wbInit['_initial_host']) && ! $isAdminSubRoute) {
+            $wbInit['_initial_host'] = strtolower(trim((string) $request->getHttpHost()));
+            $session->workbench_state = $wbInit;
+            $session->save();
+        }
+
+        if ($isAdminSubRoute) {
+            if (! $this->triggerService->labSupportsAdminPanel($lab)) {
                 abort(404, __('academy.workbench.feature_no_admin'));
             }
+            $adminGate = $this->triggerService->authorizeAdminAccess($lab, $subRoute, $params, $rawBody, $cookieHeader, $session, $requestHeaders);
+            if (! $adminGate['allowed']) {
+                return response($adminGate['message'], $adminGate['status'], [
+                    'Content-Type' => 'text/plain; charset=utf-8',
+                    'Cache-Control' => 'no-store',
+                ]);
+            }
+            $params['view'] = 'admin';
+            if ($subAction === 'delete' || preg_match('#^/(?:admin|administrator-panel)/delete\b#i', $origUrlHeader)) {
+                $params['action'] = 'delete';
+            }
+        }
+
+        // Enforce strict per-lab prerequisite on /admin-roles (method-based, multi-step confirmed=true, Referer /admin)
+        if ($subRoute === 'admin-roles' && $lab->category_id === 'access-control-vulnerabilities' && $session->logged_in_user !== 'administrator') {
+            $deniedRoleUpgrade = false;
+            if (str_contains($lab->href, 'referer-based') && stripos((string) ($requestHeaders['Referer'] ?? ''), '/admin') === false) {
+                $deniedRoleUpgrade = true;
+            } elseif (str_contains($lab->href, 'multi-step-process') && strtolower((string) ($params['confirmed'] ?? '')) !== 'true') {
+                $deniedRoleUpgrade = true;
+            } elseif (str_contains($lab->href, 'method-based') && ! $request->isMethod('GET')) {
+                $deniedRoleUpgrade = true;
+            }
+            if ($deniedRoleUpgrade) {
+                return response('Admin interface only available if logged in as an administrator', 401, [
+                    'Content-Type' => 'text/plain; charset=utf-8',
+                    'Cache-Control' => 'no-store',
+                ]);
+            }
+        }
+
+        // Sub-route: GET /lab/{token}/robots.txt for unprotected-admin discovery
+        if ($subRoute === 'robots.txt' && $lab->category_id === 'access-control-vulnerabilities') {
+            $robotsBody = str_contains($lab->href, 'lab-unprotected-admin-functionality') && ! str_contains($lab->href, 'unpredictable-url')
+                ? "User-agent: *\nDisallow: /administrator-panel\n"
+                : "User-agent: *\n";
+
+            return response($robotsBody, 200, [
+                'Content-Type' => 'text/plain; charset=utf-8',
+                'Cache-Control' => 'no-store',
+            ]);
         }
 
         // 1. Sub-route: /lab/{token}/image?filename=...
@@ -210,15 +257,19 @@ class LabEnvironmentController extends Controller
         if ($subRoute === 'product') {
             $params['view'] = 'product';
         }
+        $extraCommentHeaders = [];
         if ($subRoute === 'blog') {
             $params['view'] = 'blog';
         }
         if ($subRoute === 'post') {
             $params['view'] = 'post';
+            if ($subAction === 'comment' && $request->isMethod('POST')) {
+                $extraCommentHeaders = $this->handleBlogCommentSubmission($request, $lab, $session, $params);
+            }
         }
         if (in_array($subRoute, ['login', 'login2', 'my-account', 'authenticate', 'admin-roles', 'role-selector', 'forgot-password'], true)) {
             $useMediaPortal = $lab->category_id === 'file-upload-vulnerabilities'
-                || (! empty($profile['hasAvatarUpload']) && $subRoute === 'my-account');
+                || (! empty($profile['hasAvatarUpload']) && $subRoute === 'my-account' && $this->archetypeResolver->defaultLandingView($lab) !== 'blog');
             $params['view'] = $useMediaPortal ? 'media-portal' : 'my-account';
             if ($subAction === 'change-email') {
                 $params['action'] = 'change-email';
@@ -227,7 +278,7 @@ class LabEnvironmentController extends Controller
         if ($subRoute === 'exploit-server' || $subRoute === 'exploit') {
             $params['view'] = 'exploit-server';
         }
-        if ($subRoute === 'admin' || $subRoute === 'administrator-panel') {
+        if (in_array($subRoute, ['admin', 'administrator-panel', $unpredictableAdminRoute], true)) {
             $params['view'] = 'admin';
             if ($subAction === 'delete') {
                 $params['action'] = 'delete';
@@ -257,9 +308,14 @@ class LabEnvironmentController extends Controller
         if ($subRoute === 'jwt') {
             $params['view'] = 'jwt-workbench';
         }
-        if (in_array($subRoute, ['inspector', 'robots.txt', 'backup', '.git', 'phpinfo', 'cgi-bin', 'debug', 'actuator', '_workbench'], true)) {
+        if ($subRoute === 'inspector') {
+            $params['view'] = 'http-inspector';
+        }
+        if (in_array($subRoute, ['robots.txt', 'backup', '.git', 'phpinfo', 'cgi-bin', 'debug', 'actuator', '_workbench'], true)) {
             if (! isset($params['view'])) {
-                $params['view'] = $this->archetypeResolver->defaultLandingView($lab);
+                $params['view'] = $this->archetypeResolver->resolve($lab) === 'http-inspector'
+                    ? 'http-inspector'
+                    : $this->archetypeResolver->defaultLandingView($lab);
             }
             if (in_array($subRoute, ['robots.txt', 'backup', '.git', 'phpinfo', 'cgi-bin', 'debug', 'actuator'], true) && ! isset($params['probePath'])) {
                 $params['probePath'] = '/'.ltrim($tail ?? $subRoute, '/');
@@ -347,11 +403,93 @@ class LabEnvironmentController extends Controller
             $cookieHeader,
             $requestHeaders,
             $session,
-            [],
+            $extraCommentHeaders,
             $exploitFeedback,
             $exploitError,
             $request->isMethod('POST')
         );
+    }
+
+    /**
+     * Handle POST /lab/{token}/post/comment across Editorial & cross-category Blog Comment labs.
+     *
+     * @param  array<string, string>  $params
+     * @return array<string, string>
+     */
+    private function handleBlogCommentSubmission(
+        Request $request,
+        Lab $lab,
+        LabSession $session,
+        array &$params
+    ): array {
+        $extraHeaders = [];
+        $postId = max(1, (int) ($params['postId'] ?? 1));
+        $author = trim((string) ($params['name'] ?? 'Guest')) ?: 'Guest';
+        $email = trim((string) ($params['email'] ?? ''));
+        $comment = trim((string) ($params['comment'] ?? ''));
+        $avatarUrl = '';
+        $basePath = $this->urlService->pathPrefix($session, $request);
+
+        // 1. Encryption oracle on invalid email (lab-logic-flaws-authentication-bypass-via-encryption-oracle)
+        if ($lab->href === '/web-security/logic-flaws/examples/lab-logic-flaws-authentication-bypass-via-encryption-oracle' && $email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $oracleToken = 'enc_oracle_admin_'.substr((string) $session->instance_token, 0, 12);
+            $params['commentNotification'] = 'Invalid email address: '.$email;
+            $cookiePath = $this->urlService->cookiePath($session, $request);
+            $notifCookie = stripos($email, 'administrator') !== false
+                ? $oracleToken
+                : base64_encode('Invalid email address: '.$email);
+            $extraHeaders['Set-Cookie'] = "notification={$notifCookie}; Path={$cookiePath}; SameSite=Lax";
+            if (stripos($email, 'administrator') !== false) {
+                $params['oracleAdminCookieHint'] = $oracleToken;
+            }
+
+            return $extraHeaders;
+        }
+
+        // 2. Optional comment avatar upload (e.g. lab-xxe-via-file-upload SVG /etc/hostname)
+        $rawContent = (string) $request->getContent();
+        if ($request->hasFile('avatar') || stripos($rawContent, 'name="avatar"') !== false) {
+            $uploadRes = $this->uploadService->processUpload($request, $lab, $session);
+            if ($uploadRes['ok'] && ! empty($uploadRes['reportedPath'])) {
+                $reported = (string) $uploadRes['reportedPath'];
+                $avatarUrl = $basePath.'/files/'.ltrim($reported, '/');
+                $storageKey = $this->uploadService->normalizeStorageKey($reported);
+                $rec = $this->uploadService->findActiveFile($session->user_id, $lab->id, $storageKey);
+                if ($rec && str_ends_with(strtolower($storageKey), '.svg') && preg_match('/<!ENTITY\s+[a-zA-Z0-9_-]+\s+SYSTEM\s+[\'"]([^\'"]+)[\'"]/i', (string) $rec->content, $xm)) {
+                    if (str_contains($xm[1], 'hostname')) {
+                        $session->exfiltrated = true;
+                        $session->save();
+                    }
+                }
+            }
+        }
+
+        if ($comment !== '' || $avatarUrl !== '') {
+            $session->addBlogComment($postId, $author, $comment, $avatarUrl);
+        }
+
+        // 3. Offline password cracking: XSS in comment triggers victim carlos visit with stay-logged-in cookie
+        if ($lab->href === '/web-security/authentication/other-mechanisms/lab-offline-password-cracking' && preg_match('/(<script|onerror\s*=|onload\s*=|document\.cookie|fetch\()/i', $comment)) {
+            $carlosCookie = base64_encode('carlos:'.md5($session->secret('carlos_password')));
+            $state = is_array($session->exploit_state) ? $session->exploit_state : [];
+            $logs = is_array($state['accessLog'] ?? null) ? $state['accessLog'] : [];
+            $logs[] = now()->format('Y-m-d H:i:s')." UTC - GET /exploit?cookie=stay-logged-in={$carlosCookie} HTTP/1.1 200";
+            $state['accessLog'] = array_slice($logs, -10);
+            $session->exploit_state = $state;
+            $session->save();
+        }
+
+        // 4. Targeted web cache poisoning: comment HTML logs victim User-Agent to Exploit Server Access Log
+        if ($lab->href === '/web-security/web-cache-poisoning/exploiting-design-flaws/lab-web-cache-poisoning-targeted-using-an-unknown-header' && str_contains($comment, '<img')) {
+            $state = is_array($session->exploit_state) ? $session->exploit_state : [];
+            $logs = is_array($state['accessLog'] ?? null) ? $state['accessLog'] : [];
+            $logs[] = now()->format('Y-m-d H:i:s').' UTC - GET /foo HTTP/1.1 200 "Mozilla/5.0 (Victim Browser/1.0; rv:128.0)"';
+            $state['accessLog'] = array_slice($logs, -10);
+            $session->exploit_state = $state;
+            $session->save();
+        }
+
+        return $extraHeaders;
     }
 
     /**
@@ -584,14 +722,18 @@ class LabEnvironmentController extends Controller
 
         $triggers = $this->triggerService->evaluate($lab, $subRoute, $params, $rawBody, $cookieHeader, $session, $requestHeaders);
 
-        // Blind SQLi TrackingId evaluation (conditional Welcome back!, conditional 500 error, conditional pg_sleep delay)
+        // Blind SQLi TrackingId evaluation (conditional Welcome back!, conditional 500 error, visible CAST error, conditional pg_sleep delay)
         $blindWelcomeBack = false;
+        $visibleSqlError = '';
         if ($lab->category_id === 'sql-injection' && ! empty($profile['hasTrackingIdCookie'])) {
             $blindSqli = $this->triggerService->evaluateBlindSqliCookie($cookieHeader, $session);
             $blindWelcomeBack = $blindSqli['welcomeBack'];
             if ($blindSqli['delayMs'] > 0) {
                 usleep($blindSqli['delayMs'] * 1000);
                 $extraHeaders['X-Sql-Delay-Ms'] = (string) $blindSqli['delayMs'];
+            }
+            if ($blindSqli['active'] && str_contains($lab->href, 'visible-error-based')) {
+                $visibleSqlError = 'ERROR: invalid input syntax for type integer: "'.$session->secret('admin_password').'"';
             }
             if ($blindSqli['conditionalError'] && str_contains($lab->href, 'conditional-errors')) {
                 return response('Internal Server Error', 500, [
@@ -643,8 +785,15 @@ class LabEnvironmentController extends Controller
         $selectedProduct ??= ($labProducts[0] ?? Product::first());
 
         $stockOutput = '';
-        if ($storeIdParam !== '') {
-            if ($triggers['cmdTriggered']) {
+        if ($storeIdParam !== '' || ! empty($triggers['sqliWafBlocked'])) {
+            if (! empty($triggers['sqliWafBlocked'])) {
+                $stockOutput = '403 Forbidden: Attack detected';
+            } elseif ($lab->category_id === 'sql-injection' && $triggers['unionTriggered']) {
+                $stockOutput = "0 units\n"
+                    .'administrator~'.$session->secret('admin_password')."\n"
+                    .'carlos~'.$session->secret('carlos_password')."\n"
+                    .'wiener~peter';
+            } elseif ($triggers['cmdTriggered']) {
                 $stockOutput = "42 units\n"
                     .$session->secret('hostname')."\n"
                     ."uid=1001(carlos) gid=1001(carlos) groups=1001(carlos)\n"
@@ -676,6 +825,9 @@ class LabEnvironmentController extends Controller
                 $selectedPost = $bp;
                 break;
             }
+        }
+        if ($activeView === 'post') {
+            $selectedPost ??= ($blogPosts[0] ?? BlogPost::first());
         }
 
         if ($triggers['sstiTriggered']) {
@@ -809,6 +961,8 @@ class LabEnvironmentController extends Controller
             'currentUser' => $currentUser,
             'inspectedAccount' => $inspectedAccount,
             'blindWelcomeBack' => $blindWelcomeBack,
+            'visibleSqlError' => $visibleSqlError,
+            'sessionComments' => $selectedPost ? $session->blogComments((int) $selectedPost->id) : [],
             'avatarSrc' => $avatarSrc,
             'uploadedFiles' => $uploadedFiles,
             'chatHistory' => is_array($session->chat_history) ? $session->chat_history : [],
@@ -832,9 +986,12 @@ class LabEnvironmentController extends Controller
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ], $extraHeaders);
+        if (str_contains($lab->href, 'targeted-using-an-unknown-header')) {
+            $headers['Vary'] = 'User-Agent';
+        }
 
         $response = response($html, 200, $headers);
-        $this->attachIsolatedLabCookies($response, $profile, $session, $cookiePath, $lab->category_id === 'jwt');
+        $this->attachIsolatedLabCookies($response, $profile, $session, $cookiePath, $lab->category_id === 'jwt', $cookieHeader);
 
         return $response;
     }
@@ -847,9 +1004,10 @@ class LabEnvironmentController extends Controller
         array $profile,
         LabSession $session,
         string $cookiePath,
-        bool $isJwtLab
+        bool $isJwtLab,
+        string $incomingCookieHeader = ''
     ): void {
-        $sessionVal = $isJwtLab ? $session->buildSessionJwt() : $session->secret('lab_session_cookie');
+        $sessionVal = $isJwtLab ? $session->buildSessionJwt($session->logged_in_user ?: null) : $session->secret('lab_session_cookie');
         $response->headers->set(
             'Set-Cookie',
             "session={$sessionVal}; Path={$cookiePath}; HttpOnly; SameSite=Lax",
@@ -867,7 +1025,7 @@ class LabEnvironmentController extends Controller
 
         $rawCookies = is_array($profile['cookies'] ?? null) ? $profile['cookies'] : [];
         foreach ($rawCookies as $raw) {
-            if (is_string($raw) && str_starts_with(trim($raw), 'Admin=')) {
+            if (is_string($raw) && str_starts_with(trim($raw), 'Admin=') && stripos($incomingCookieHeader, 'Admin=true') === false) {
                 $response->headers->set(
                     'Set-Cookie',
                     "Admin=false; Path={$cookiePath}; SameSite=Lax",
@@ -1047,6 +1205,15 @@ class LabEnvironmentController extends Controller
         } elseif ($cid === 'http-request-smuggling') {
             $smug = trim((string) ($params['probeBody'] ?? $rawBody));
             if ($smug !== '' && $isPost) {
+                if (str_contains($lab->href, 'lab-capture-other-users-requests') && stripos($smug, '/post/comment') !== false) {
+                    $postId = 1;
+                    if (preg_match('/\bpostId=(\d+)/i', $smug, $pm)) {
+                        $postId = max(1, (int) $pm[1]);
+                    }
+                    $carlosStay = base64_encode('carlos:'.md5($session->secret('carlos_password')));
+                    $capturedReq = "GET /my-account HTTP/1.1\nHost: localhost\nCookie: session=carlos_captured_".substr((string) $session->instance_token, 0, 10)."; stay-logged-in={$carlosStay}";
+                    $session->addBlogComment($postId, 'Carlos Montoya (Captured Request)', $capturedReq);
+                }
                 $out['headline'] = __('academy.workbench.out_smug_headline');
                 $out['body'] = $triggers['autoSolved']
                     ? __('academy.workbench.out_smug_solved')
@@ -1156,9 +1323,25 @@ class LabEnvironmentController extends Controller
         $contentType = (string) $request->header('Content-Type', '');
         $isMultipart = stripos($contentType, 'multipart/form-data') !== false || str_starts_with($rawBody, '--');
 
-        if (! $isMultipart && $rawBody !== '') {
+        if ($isMultipart && $rawBody !== '') {
+            if (preg_match_all('/Content-Disposition:\s*form-data;\s*name="([^"]+)"(?![^\r\n]*filename=)\r?\n\r?\n([\s\S]*?)\r?\n--/i', $rawBody, $mm, PREG_SET_ORDER)) {
+                foreach ($mm as $part) {
+                    $field = $part[1];
+                    if (! isset($params[$field])) {
+                        $params[$field] = trim($part[2]);
+                    }
+                }
+            }
+        } elseif (! $isMultipart && $rawBody !== '') {
             $trimmed = trim($rawBody);
-            if (str_starts_with($trimmed, '{')) {
+            if (str_starts_with($trimmed, '<') && stripos($trimmed, '<storeId') !== false) {
+                if (! isset($params['storeId']) && preg_match('/<storeId>([\s\S]*?)<\/storeId>/i', $trimmed, $sm)) {
+                    $params['storeId'] = trim($sm[1]);
+                }
+                if (! isset($params['productId']) && preg_match('/<productId>(\d+)<\/productId>/i', $trimmed, $pm)) {
+                    $params['productId'] = $pm[1];
+                }
+            } elseif (str_starts_with($trimmed, '{')) {
                 $decoded = json_decode($trimmed, true);
                 if (is_array($decoded)) {
                     foreach ($decoded as $k => $v) {
@@ -1199,7 +1382,9 @@ class LabEnvironmentController extends Controller
             'Transfer-Encoding',
             'Authorization',
         ];
-        $out = [];
+        $out = [
+            'X-Http-Method' => strtoupper($request->method()),
+        ];
         foreach ($names as $name) {
             $val = $request->header($name);
             if (is_string($val) && trim($val) !== '') {

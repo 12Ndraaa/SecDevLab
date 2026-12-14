@@ -380,8 +380,13 @@ class LabEnvironmentAndUploadsTest extends TestCase
         ])->assertOk()->getContent();
         $this->assertStringContainsString('notification-labsolved-hidden', $unmodifiedJwt);
 
-        // 3. Valid /administrator-panel/delete?username=carlos solves hasAdminPanel labs cleanly
-        $adminDel = $this->get($jwt['url'].'/administrator-panel/delete?username=carlos')->assertOk()->getContent();
+        // 3. Direct /administrator-panel/delete?username=carlos on JWT lab is blocked (401) until forged admin JWT is supplied
+        $this->get($jwt['url'].'/administrator-panel/delete?username=carlos')->assertStatus(401);
+        $forgedHdr = rtrim(strtr(base64_encode('{"alg":"none","typ":"JWT"}'), '+/', '-_'), '=');
+        $forgedPld = rtrim(strtr(base64_encode('{"sub":"administrator"}'), '+/', '-_'), '=');
+        $adminDel = $this->get($jwt['url'].'/administrator-panel/delete?username=carlos', [
+            'Authorization' => "Bearer {$forgedHdr}.{$forgedPld}.",
+        ])->assertOk()->getContent();
         $this->assertStringContainsString('class="notification-labsolved"', $adminDel);
 
         // 4. Multi-step requiresSubmitAfterExfil (e.g. SSTI) rejects direct submit-solution & Wiener API key before exfil
