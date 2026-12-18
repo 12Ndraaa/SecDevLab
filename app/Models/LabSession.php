@@ -102,6 +102,7 @@ class LabSession extends Model
             'users_table_suffix' => bin2hex(random_bytes(3)),
             'jwt_hs_secret' => bin2hex(random_bytes(12)),
             'oauth_client_secret' => 'sec_'.bin2hex(random_bytes(12)),
+            'ctf_flag' => 'SDL{'.bin2hex(random_bytes(12)).'}',
         ];
     }
 
@@ -329,6 +330,39 @@ class LabSession extends Model
         $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
         if (empty($wb['_admin_unlocked'])) {
             $wb['_admin_unlocked'] = true;
+            $this->workbench_state = $wb;
+            $this->save();
+        }
+    }
+
+    public function ctfFlag(): string
+    {
+        $existing = $this->secret('ctf_flag');
+        if ($existing !== '') {
+            return $existing;
+        }
+
+        $fallback = 'SDL{'.substr(hash_hmac('sha256', (string) ($this->instance_token ?: $this->id), 'sdl_ctf_flag'), 0, 24).'}';
+        $secrets = is_array($this->session_secrets) ? $this->session_secrets : [];
+        $secrets['ctf_flag'] = $fallback;
+        $this->session_secrets = $secrets;
+        $this->save();
+
+        return $fallback;
+    }
+
+    public function isFlagCaptured(): bool
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+
+        return ! empty($wb['_flag_captured']) || (bool) $this->instance_solved;
+    }
+
+    public function markFlagCaptured(): void
+    {
+        $wb = is_array($this->workbench_state) ? $this->workbench_state : [];
+        if (empty($wb['_flag_captured'])) {
+            $wb['_flag_captured'] = true;
             $this->workbench_state = $wb;
             $this->save();
         }

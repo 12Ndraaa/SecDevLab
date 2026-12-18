@@ -94,17 +94,18 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $createdCve = CveArticle::where('cve_id', 'CVE-2026-54321')->firstOrFail();
         $this->get("/cve/{$createdCve->slug}")->assertOk()->assertSee($customLab->title);
 
-        // 4. Learner solves an Apprentice SQLi lab + the custom Practitioner lab (plus hyphenated custom payload test) -> verify Dynamic Leaderboard & Certificate
+        // 4. Learner exploits an Apprentice SQLi lab + the custom Practitioner lab -> Leaderboard remains 0 pts until SDL{...} flags are submitted -> 35 pts
         $sqliLab = Lab::where('category_id', 'sql-injection')->where('difficulty', 'APPRENTICE')->firstOrFail();
         $sqliLaunch = $this->actingAs($learner)->get("/academy/labs/launch/{$sqliLab->id}");
         $sqliUrl = (string) parse_url((string) $sqliLaunch->headers->get('Location'), PHP_URL_PATH);
+        $sqliSession = LabSession::findByToken(substr($sqliUrl, 5));
         $this->actingAs($learner)->get($sqliUrl.'?category='.urlencode("Gifts' OR 1=1--"))->assertOk();
 
         $customLaunch = $this->actingAs($learner)->get("/academy/labs/launch/{$customLab->id}");
         $customUrl = (string) parse_url((string) $customLaunch->headers->get('Location'), PHP_URL_PATH);
         $this->actingAs($learner)->get($customUrl.'?search=custom_api_bypass_token')->assertOk();
 
-        // Owner updates custom lab with hyphenated / brace custom payload -> must still solve reliably
+        // Owner updates custom lab with hyphenated / brace custom payload -> captures flag first, requires submit to solve
         $this->actingAs($owner)->put("/owner/labs/{$customLab->id}", [
             'category_id' => 'custom-api-flaws',
             'title' => 'Custom API Parameter Bypass',
@@ -119,7 +120,18 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $resetCustom = $this->actingAs($learner)->post("/academy/labs/{$customLab->id}/reset");
         $resetCustomUrl = (string) parse_url((string) $resetCustom->headers->get('Location'), PHP_URL_PATH);
         $this->assertNotSame($customUrl, $resetCustomUrl);
-        $customSolved = $this->actingAs($learner)->get($resetCustomUrl.'?search='.urlencode('FLAG{hyphen-bypass-2026}'))->assertOk()->getContent();
+        $resetCustomSession = LabSession::findByToken(substr($resetCustomUrl, 5));
+        $customCaptured = $this->actingAs($learner)->get($resetCustomUrl.'?search='.urlencode('FLAG{hyphen-bypass-2026}'))->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $customCaptured);
+        $this->assertStringContainsString('notification-labsolved-hidden', $customCaptured);
+
+        // Before flag submission: Leaderboard still has 0 solved points for learner
+        $lbBeforeSubmit = $this->actingAs($learner)->get('/web-security/hall-of-fame')->assertOk()->getContent();
+        $this->assertStringNotContainsString('35 pts', $lbBeforeSubmit);
+
+        // Submit both SDL{...} flags (one via Tab 1 Lab Detail endpoint, one via Tab 2 Workbench endpoint)
+        $this->actingAs($learner)->post("/academy/labs/{$sqliLab->id}/submit-flag", ['answer' => $sqliSession->ctfFlag()])->assertRedirect($sqliLab->href);
+        $customSolved = $this->actingAs($learner)->post($resetCustomUrl.'/submit-solution', ['answer' => $resetCustomSession->ctfFlag()])->assertOk()->getContent();
         $this->assertStringContainsString('class="notification-labsolved"', $customSolved);
 
         // 1 Apprentice (10 pts) + 1 Practitioner (25 pts) = 35 pts

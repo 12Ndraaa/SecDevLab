@@ -85,7 +85,7 @@
                     <div><strong><a href="{{ $article->lab->href }}">{{ $article->lab->localizedTitle() }}</a></strong></div>
                     <div class="vla-btn-group" style="margin-top:10px">
                         <a href="{{ $article->lab->href }}" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.cve.lab_details') }}</a>
-                        <a href="/academy/labs/launch/{{ $article->lab->id }}" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.cve.launch_lab') }}</a>
+                        <a href="/academy/labs/launch/{{ $article->lab->id }}" target="_blank" rel="noopener" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.cve.launch_lab') }}</a>
                     </div>
                 </div>
             @endif

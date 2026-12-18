@@ -54,6 +54,16 @@
     </div>
 @endforeach
 
+@if (session('flag_success'))
+    <div class="vla-alert vla-alert--success" style="margin-bottom:12px">{{ session('flag_success') }}</div>
+@endif
+@if (session('flag_error'))
+    <div class="vla-alert vla-alert--error" style="margin-bottom:12px">{{ session('flag_error') }}</div>
+@endif
+@if (session('status'))
+    <div class="vla-alert vla-alert--success" style="margin-bottom:12px">{{ session('status') }}</div>
+@endif
+
 <div class="vla-instance-bar">
     <div>
         <div class="vla-badge-row" style="margin-bottom:6px">
@@ -71,7 +81,7 @@
     </div>
 
     <div class="vla-btn-group">
-        <a class="button-orange" href="/academy/labs/launch/{{ $lab->id }}">
+        <a class="button-orange" href="/academy/labs/launch/{{ $lab->id }}" target="_blank" rel="noopener">
             <span class="vla-icon" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 3h6M10 3v5l-5.5 9.5A2 2 0 0 0 6.2 20.5h11.6a2 2 0 0 0 1.7-3L14 8V3"/></svg>
             </span>
@@ -90,8 +100,23 @@
                 <button type="submit" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.labs.renew_ttl') }}</button>
             </form>
         @endif
+
+        @if ($isSolved && !empty($nextLab))
+            <a class="vla-btn vla-btn--outline vla-btn--sm" href="{{ $nextLab->href }}">{{ __('academy.labs.next_lab_btn') }} &rarr;</a>
+        @endif
     </div>
 </div>
+
+@auth
+<form id="academy-flag-submit-form" class="vla-filter-card" method="POST" action="/academy/labs/{{ $lab->id }}/submit-flag" style="margin-top:12px">
+    @csrf
+    <div class="vla-filter-row" style="align-items:center">
+        <label for="academy-flag-input" style="font-weight:700;margin:0;white-space:nowrap">{{ __('academy.labs.flag_panel_title') }}:</label>
+        <input type="text" id="academy-flag-input" name="answer" placeholder="{{ __('academy.labs.flag_placeholder') }}" class="vla-mono" style="flex:1 1 240px;min-width:0;margin:0" required>
+        <button type="submit" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.labs.flag_submit_btn') }}</button>
+    </div>
+</form>
+@endauth
 
 @foreach ($otherSections as $s)
     <div class="component-solution expandable-container">

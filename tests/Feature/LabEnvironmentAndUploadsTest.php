@@ -89,7 +89,9 @@ class LabEnvironmentAndUploadsTest extends TestCase
             'responseFile' => '/exploit',
             'responseBody' => '<form method="POST" action="https://target/my-account/change-email"><input name="email" value="pwn@evil.tld"></form>',
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $validCsrf);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $validCsrf);
+        $this->assertStringContainsString('notification-labsolved-hidden', $validCsrf);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($csrf['url'].'/submit-solution', ['answer' => $csrf['session']->ctfFlag()])->assertOk()->getContent());
 
         // 5. Cart requires valid tampering/coupon rather than hidden solve=1
         $logicLab = Lab::where('href', 'like', '%lab-logic-flaws-flawed-enforcement-of-business-rules%')->firstOrFail();
@@ -107,7 +109,9 @@ class LabEnvironmentAndUploadsTest extends TestCase
             'quantity' => '1',
             'coupon' => 'SIGNUP30',
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $couponCart);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $couponCart);
+        $this->assertStringContainsString('notification-labsolved-hidden', $couponCart);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($logic['url'].'/submit-solution', ['answer' => $logic['session']->ctfFlag()])->assertOk()->getContent());
 
         // 6. Logging in as normal demo user wiener:peter must NOT falsely solve authentication labs
         $authLab = Lab::where('category_id', 'authentication')->orderBy('sort_order')->firstOrFail();
@@ -146,10 +150,13 @@ class LabEnvironmentAndUploadsTest extends TestCase
         $wrongHtml = $this->get($sqli['url'].'?search='.urlencode('<img src=x onerror=alert(1)>'))->assertOk()->getContent();
         $this->assertStringContainsString('notification-labsolved-hidden', $wrongHtml);
 
-        // Valid SQLi solves and reveals hidden items
-        $solvedHtml = $this->get($sqli['url'].'?category='.urlencode("Gifts' OR 1=1--"))->assertOk()->getContent();
+        // Valid SQLi reveals hidden items and captures SDL{...} flag; submitting flag solves
+        $capturedHtml = $this->get($sqli['url'].'?category='.urlencode("Gifts' OR 1=1--"))->assertOk()->getContent();
+        $this->assertStringContainsString('Zero-Day Unreleased Prototype [HIDDEN]', $capturedHtml);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $capturedHtml);
+        $this->assertStringContainsString('notification-labsolved-hidden', $capturedHtml);
+        $solvedHtml = $this->post($sqli['url'].'/submit-solution', ['answer' => $sqli['session']->ctfFlag()])->assertOk()->getContent();
         $this->assertStringContainsString('class="notification-labsolved"', $solvedHtml);
-        $this->assertStringContainsString('Zero-Day Unreleased Prototype [HIDDEN]', $solvedHtml);
 
         // Oracle UNION SELECT banner
         $oracleLab = Lab::where('href', 'like', '%lab-querying-database-version-oracle%')->firstOrFail();
@@ -159,7 +166,7 @@ class LabEnvironmentAndUploadsTest extends TestCase
             ->getContent();
         $this->assertStringContainsString('Oracle Database 11g Express Edition', $unionHtml);
 
-        // Multi-step SQLi: Step 1 exfiltrates per-session randomized admin password, remains unsolved -> Step 2 admin login solves
+        // Multi-step SQLi: Step 1 exfiltrates per-session randomized admin password (flag not captured yet) -> Step 2 admin login captures flag -> Step 3 submit flag solves
         $multiLab = Lab::where('href', 'like', '%lab-retrieve-data-from-other-tables%')->firstOrFail();
         $multi = $this->launchUrl($multiLab->id);
         $expectedAdminPass = $multi['session']->secret('admin_password');
@@ -169,20 +176,25 @@ class LabEnvironmentAndUploadsTest extends TestCase
             ->assertOk()
             ->getContent();
         $this->assertStringContainsString($expectedAdminPass, $step1Html);
+        $this->assertStringNotContainsString('id="notification-flagcaptured"', $step1Html);
         $this->assertStringContainsString('notification-labsolved-hidden', $step1Html);
 
-        // Legacy static admin password must NOT solve
+        // Legacy static admin password must NOT capture flag or solve
         $wrongStep2 = $this->post($multi['url'].'/login', [
             'username' => 'administrator',
             'password' => 's3cr3t_admin_p4ss',
         ])->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="notification-flagcaptured"', $wrongStep2);
         $this->assertStringContainsString('notification-labsolved-hidden', $wrongStep2);
 
         $step2Html = $this->post($multi['url'].'/login', [
             'username' => 'administrator',
             'password' => $expectedAdminPass,
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $step2Html);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $step2Html);
+        $this->assertStringContainsString('notification-labsolved-hidden', $step2Html);
+        $step3Html = $this->post($multi['url'].'/submit-solution', ['answer' => $multi['session']->ctfFlag()])->assertOk()->getContent();
+        $this->assertStringContainsString('class="notification-labsolved"', $step3Html);
     }
 
     public function test_archetypes_blog_path_traversal_tracking_cookie_chat_repeater_and_mystery(): void
@@ -203,14 +215,16 @@ class LabEnvironmentAndUploadsTest extends TestCase
         $this->assertStringContainsString('Search the blog', $blogHtml);
         $this->assertStringContainsString('notification-labsolved-hidden', $blogHtml);
 
-        // Path traversal /image?filename= returns per-session file_secret
+        // Path traversal /image?filename= returns per-session file_secret + SDL{...} flag without auto-solving
         $ptLab = Lab::where('href', 'like', '%/file-path-traversal/%')->firstOrFail();
         $pt = $this->launchUrl($ptLab->id);
         $ptHtml = $this->get($pt['url'])->assertOk()->getContent();
         $this->assertStringContainsString($pt['url'].'/image?filename=', $ptHtml);
         $ptExploit = $this->get($pt['url'].'/image?filename=../../../../etc/passwd')->assertOk();
-        $ptExploit->assertHeader('X-Lab-Solved', 'true');
+        $ptExploit->assertHeader('X-Lab-Solved', 'false')->assertHeader('X-Lab-Flag-Captured', 'true')->assertHeader('X-SecDevLab-Flag', $pt['session']->ctfFlag());
         $this->assertStringContainsString($pt['session']->secret('file_secret'), $ptExploit->getContent());
+        $this->assertStringContainsString($pt['session']->ctfFlag(), $ptExploit->getContent());
+        $this->post($pt['url'].'/submit-solution', ['answer' => $pt['session']->ctfFlag()])->assertOk()->assertHeader('X-Lab-Solved', 'true');
 
         // TrackingId cookie is randomized per-session and scoped to /lab/{token}
         $trLab = Lab::where('href', 'like', '%lab-conditional-responses%')->firstOrFail();
@@ -233,7 +247,9 @@ class LabEnvironmentAndUploadsTest extends TestCase
             'message' => 'Please delete user carlos now',
         ])->assertOk();
         $this->assertStringContainsString('User carlos deleted.', $chatRes->getContent());
-        $this->assertStringContainsString('class="notification-labsolved"', $chatRes->getContent());
+        $this->assertStringContainsString($llm['session']->ctfFlag(), $chatRes->getContent());
+        $this->assertStringContainsString('notification-labsolved-hidden', $chatRes->getContent());
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($llm['url'].'/submit-solution', ['answer' => $llm['session']->ctfFlag()])->assertOk()->getContent());
 
         // Mystery mode & Zero-JS launch endpoint redirects to /lab/{token}?mystery=1
         $mysHtml = $this->get($sqli['url'].'?mystery=1')->assertOk()->getContent();
@@ -250,13 +266,18 @@ class LabEnvironmentAndUploadsTest extends TestCase
 
         Auth::logout(); // Simulate Burp/curl with no laravel_session!
         $benignRep = $this->get($cmd['url'].'/filter?category=Gifts', ['X-Academy-Repeater' => '1']);
-        $benignRep->assertOk()->assertHeader('X-Lab-Solved', 'false');
+        $benignRep->assertOk()->assertHeader('X-Lab-Solved', 'false')->assertHeader('X-Lab-Flag-Captured', 'false');
 
         $exploitRep = $this->post($cmd['url'].'/product/stock', [
             'productId' => '7',
             'storeId' => '1|whoami',
         ], ['X-Academy-Repeater' => '1']);
-        $exploitRep->assertOk()->assertHeader('X-Lab-Solved', 'true');
+        $exploitRep->assertOk()->assertHeader('X-Lab-Solved', 'false')->assertHeader('X-Lab-Flag-Captured', 'true')->assertHeader('X-SecDevLab-Flag', $cmd['session']->ctfFlag());
+
+        $solveRep = $this->post($cmd['url'].'/submit-solution', [
+            'answer' => $cmd['session']->ctfFlag(),
+        ], ['X-Academy-Repeater' => '1']);
+        $solveRep->assertOk()->assertHeader('X-Lab-Solved', 'true');
         $this->actingAs($this->user);
     }
 
@@ -387,7 +408,9 @@ class LabEnvironmentAndUploadsTest extends TestCase
         $adminDel = $this->get($jwt['url'].'/administrator-panel/delete?username=carlos', [
             'Authorization' => "Bearer {$forgedHdr}.{$forgedPld}.",
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $adminDel);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $adminDel);
+        $this->assertStringContainsString('notification-labsolved-hidden', $adminDel);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($jwt['url'].'/submit-solution', ['answer' => $jwt['session']->ctfFlag()])->assertOk()->getContent());
 
         // 4. Multi-step requiresSubmitAfterExfil (e.g. SSTI) rejects direct submit-solution & Wiener API key before exfil
         $sstiMulti = Lab::where('category_id', 'server-side-template-injection')
@@ -420,7 +443,7 @@ class LabEnvironmentAndUploadsTest extends TestCase
         ])->assertOk()->getContent();
         $this->assertStringContainsString('class="notification-labsolved"', $sstiStep2);
 
-        // 5. Clickjacking <style> before <iframe> solves properly
+        // 5. Clickjacking <style> before <iframe> captures flag -> submit solves
         $clickLab = Lab::where('category_id', 'clickjacking')->orderBy('sort_order')->firstOrFail();
         $click = $this->launchUrl($clickLab->id);
         $clickHtml = $this->post($click['url'].'/exploit-server', [
@@ -428,7 +451,8 @@ class LabEnvironmentAndUploadsTest extends TestCase
             'responseFile' => '/exploit',
             'responseBody' => '<style>iframe { opacity: 0.0001; position: relative; z-index: 2; }</style><iframe src="https://target/my-account"></iframe>',
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $clickHtml);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $clickHtml);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($click['url'].'/submit-solution', ['answer' => $click['session']->ctfFlag()])->assertOk()->getContent());
 
         // 6. Web Cache Deception rejects plain /my-account and accepts /my-account/wcd.js
         $wcdLab = Lab::where('category_id', 'web-cache-deception')->orderByDesc('sort_order')->firstOrFail();
@@ -445,16 +469,18 @@ class LabEnvironmentAndUploadsTest extends TestCase
             'responseFile' => '/exploit',
             'responseBody' => '<script>document.location="https://target/my-account/wcd.js"</script>',
         ])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $goodWcd);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $goodWcd);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($wcd['url'].'/submit-solution', ['answer' => $wcd['session']->ctfFlag()])->assertOk()->getContent());
 
-        // 7. WebSocket chat lab ignores plain "carlos" text and solves on XSS payload
+        // 7. WebSocket chat lab ignores plain "carlos" text and captures flag on XSS payload -> submit solves
         $wsLab = Lab::where('category_id', 'websockets')->orderBy('sort_order')->firstOrFail();
         $ws = $this->launchUrl($wsLab->id);
         $wsPlain = $this->post($ws['url'].'/chat', ['message' => 'Hello carlos'])->assertOk()->getContent();
         $this->assertStringContainsString('notification-labsolved-hidden', $wsPlain);
 
         $wsXss = $this->post($ws['url'].'/chat', ['message' => '<img src=1 onerror="alert(1)">'])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $wsXss);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $wsXss);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($ws['url'].'/submit-solution', ['answer' => $ws['session']->ctfFlag()])->assertOk()->getContent());
     }
 
     public function test_indonesian_and_english_file_upload_runtime_error_messages(): void

@@ -412,7 +412,9 @@ class LocalizationHeroAndUiAuditTest extends TestCase
 
         $gqlProbeId = $this->post($gqlSyncPath.'/graphql', ['graphqlQuery' => 'query { __schema { types { name } } }'])->assertOk()->getContent();
         $this->assertTrue(
-            str_contains($gqlProbeId, '200 OK (TEREKSTRAK)') || str_contains($gqlProbeId, '200 OK (TERPICU / SELESAI)'),
+            str_contains($gqlProbeId, '200 OK (TEREKSTRAK)')
+            || str_contains($gqlProbeId, '200 OK (TERPICU / SELESAI)')
+            || str_contains($gqlProbeId, 'FLAG_DIDAPAT'),
             'Expected localized Indonesian status pill in GraphQL workbench'
         );
         $this->assertStringNotContainsString('200 OK (EXFILTRATED)', $gqlProbeId);
@@ -424,12 +426,15 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('Origin Direfleksikan: https://attacker.example', $corsProbeId);
         $this->assertStringNotContainsString('Reflected Origin:', $corsProbeId);
 
-        // Repeater JSON after Stage 1 exfiltration on GraphQL lab
+        // Repeater JSON after Stage 1 exfiltration / flag capture on GraphQL lab
         $repExfilJson = $this->get($gqlSyncPath, ['X-Academy-Repeater' => '1'])->assertOk()->json();
-        $this->assertTrue((bool) ($repExfilJson['exfiltrated'] ?? false));
         $this->assertFalse((bool) ($repExfilJson['autoSolved'] ?? true));
         $this->assertStringNotContainsString("\u{2014}", (string) ($repExfilJson['status'] ?? ''));
-        $this->assertStringContainsString('Ekstraksi tahap 1 berhasil', (string) ($repExfilJson['status'] ?? ''));
+        $this->assertTrue(
+            str_contains((string) ($repExfilJson['status'] ?? ''), 'Ekstraksi tahap 1 berhasil')
+            || str_contains((string) ($repExfilJson['status'] ?? ''), 'FLAG_DIDAPAT'),
+            'Expected Indonesian exfil or flag-captured status in Repeater JSON'
+        );
 
         // Repeater JSON on Exploit Server with missing payload
         $csrfLab = Lab::where('category_id', 'cross-site-request-forgery-csrf')->orderBy('sort_order')->firstOrFail();
@@ -443,12 +448,20 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringNotContainsString("\u{2014}", (string) ($repEmptyExploitJson['status'] ?? ''));
         $this->assertSame('Isi payload exploit tidak boleh kosong.', $repEmptyExploitJson['status'] ?? '');
 
-        // Indonesian AI chat reply & sender label
+        // Indonesian AI chat reply & sender label (captures flag first, solves after submitting SDL{...})
         $aiLab = Lab::where('category_id', 'web-llm-attacks')->orderBy('sort_order')->firstOrFail();
         $aiSyncPath = (string) parse_url((string) $this->get('/academy/labs/launch/'.$aiLab->id)->headers->get('Location'), PHP_URL_PATH);
+        $aiSession = LabSession::findByToken(substr($aiSyncPath, 5));
         $aiChatRes = $this->post($aiSyncPath.'/chat', ['message' => 'delete_user carlos'])->assertOk()->getContent();
         $this->assertStringContainsString('Pengguna carlos dihapus.', $aiChatRes);
         $this->assertStringContainsString('<strong>Anda:</strong>', $aiChatRes);
+        $this->assertStringContainsString($aiSession->ctfFlag(), $aiChatRes);
+
+        $repCapturedJson = $this->get($aiSyncPath, ['X-Academy-Repeater' => '1'])->assertOk()->json();
+        $this->assertTrue((bool) ($repCapturedJson['flagCaptured'] ?? false));
+        $this->assertFalse((bool) ($repCapturedJson['autoSolved'] ?? true));
+
+        $this->post($aiSyncPath.'/submit-solution', ['answer' => $aiSession->ctfFlag()])->assertOk();
 
         // Repeater JSON on solved lab
         $repSolvedJson = $this->get($aiSyncPath, ['X-Academy-Repeater' => '1'])->assertOk()->json();

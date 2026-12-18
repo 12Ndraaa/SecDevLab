@@ -122,8 +122,12 @@ class PerSessionIsolationAndArchetypesTest extends TestCase
         $this->assertNotNull($session);
         $initialSecret = $session->secret('carlos_secret');
 
-        // Solve the lab inside this instance
+        // Exploit captures SDL{...} flag first, then submitting flag solves the lab inside this instance
         $this->get($launchUrl.'?category='.urlencode("Gifts' OR 1=1--"))->assertOk();
+        $session->refresh();
+        $this->assertTrue($session->isFlagCaptured());
+        $this->assertFalse($session->solved);
+        $this->post($launchUrl.'/submit-solution', ['answer' => $session->ctfFlag()])->assertOk();
         $session->refresh();
         $this->assertTrue($session->solved);
         $this->assertTrue($session->instance_solved);
@@ -367,7 +371,7 @@ class PerSessionIsolationAndArchetypesTest extends TestCase
 
     public function test_contextual_workbench_probes_and_same_origin_vs_attack_anti_cheat_across_archetypes(): void
     {
-        // 1. GraphQL Explorer: benign query stays unsolved; __schema exfiltrates & Submit solution completes multi-step
+        // 1. GraphQL Explorer: benign query stays unsolved; __schema captures flag & Submit Flag completes
         $gqlLab = Lab::where('category_id', 'graphql-api-vulnerabilities')->orderBy('sort_order')->firstOrFail();
         $gqlUrl = $this->launchPath($this->alice, $gqlLab->id);
         $gqlSession = LabSession::findByToken(substr($gqlUrl, 5));
@@ -375,68 +379,80 @@ class PerSessionIsolationAndArchetypesTest extends TestCase
         $this->assertStringContainsString('notification-labsolved-hidden', $gqlBenign);
         $gqlStep1 = $this->post($gqlUrl.'/graphql', ['graphqlQuery' => 'query { __schema { types { name } } }'])->assertOk()->getContent();
         $this->assertStringContainsString('__schema', $gqlStep1);
-        if (! empty($gqlLab->profile['requiresSubmitAfterExfil'])) {
-            $this->assertStringContainsString('Step 1 complete (data exfiltrated)', $gqlStep1);
-            $gqlSolve = $this->post($gqlUrl.'/submit-solution', ['answer' => $gqlSession->secret('carlos_secret')])->assertOk()->getContent();
-            $this->assertStringContainsString('class="notification-labsolved"', $gqlSolve);
-        } else {
-            $this->assertStringContainsString('class="notification-labsolved"', $gqlStep1);
-        }
+        $this->assertStringContainsString('id="notification-flagcaptured"', $gqlStep1);
+        $this->assertStringContainsString('notification-labsolved-hidden', $gqlStep1);
+        $gqlSolve = $this->post($gqlUrl.'/submit-solution', ['answer' => $gqlSession->ctfFlag()])->assertOk()->getContent();
+        $this->assertStringContainsString('class="notification-labsolved"', $gqlSolve);
 
-        // 2. REST API Explorer: benign GET /api/user/wiener stays unsolved; DELETE/PATCH solves
+        // 2. REST API Explorer: benign GET /api/user/wiener stays unsolved; DELETE/PATCH captures flag -> submit solves
         $apiLab = Lab::where('category_id', 'api-testing')->orderBy('sort_order')->firstOrFail();
         $apiUrl = $this->launchPath($this->alice, $apiLab->id);
+        $apiSession = LabSession::findByToken(substr($apiUrl, 5));
         $apiBenign = $this->post($apiUrl.'/api', ['apiMethod' => 'GET', 'apiPath' => '/api/user/wiener'])->assertOk()->getContent();
         $this->assertStringContainsString('notification-labsolved-hidden', $apiBenign);
-        $apiSolve = $this->post($apiUrl.'/api', ['apiMethod' => 'DELETE', 'apiPath' => '/api/user/carlos'])->assertOk()->getContent();
+        $apiCap = $this->post($apiUrl.'/api', ['apiMethod' => 'DELETE', 'apiPath' => '/api/user/carlos'])->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $apiCap);
+        $apiSolve = $this->post($apiUrl.'/submit-solution', ['answer' => $apiSession->ctfFlag()])->assertOk()->getContent();
         $this->assertStringContainsString('class="notification-labsolved"', $apiSolve);
 
-        // 3. OAuth Workbench: benign local callback stays unsolved; external evil redirect_uri solves
+        // 3. OAuth Workbench: benign local callback stays unsolved; external evil redirect_uri captures flag -> submit solves
         $oauthLab = Lab::where('category_id', 'oauth-authentication')
             ->orderBy('sort_order')
             ->get()
             ->first(static fn (Lab $l) => empty($l->profile['requiresMultiStep']))
             ?? Lab::where('category_id', 'oauth-authentication')->orderBy('sort_order')->firstOrFail();
         $oauthUrl = $this->launchPath($this->alice, $oauthLab->id);
+        $oauthSession = LabSession::findByToken(substr($oauthUrl, 5));
         $oauthBenign = $this->get($oauthUrl.'/oauth?client_id=secdevlab_oauth_client&redirect_uri='.urlencode($oauthUrl.'/oauth/callback').'&response_type=code')->assertOk()->getContent();
         $this->assertStringContainsString('notification-labsolved-hidden', $oauthBenign);
         $oauthEvil = $this->get($oauthUrl.'/oauth?client_id=secdevlab_oauth_client&redirect_uri='.urlencode('https://attacker.evil.example/steal').'&response_type=code')->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $oauthEvil);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $oauthEvil);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($oauthUrl.'/submit-solution', ['answer' => $oauthSession->ctfFlag()])->assertOk()->getContent());
 
-        // 4. CORS HTTP Inspector: same-origin Origin header must NOT solve; cross-origin Origin solves
+        // 4. CORS HTTP Inspector: same-origin Origin header must NOT capture; cross-origin Origin captures flag -> submit solves
         $corsLab = Lab::where('category_id', 'cross-origin-resource-sharing-cors')->orderBy('sort_order')->firstOrFail();
         $corsUrl = $this->launchPath($this->alice, $corsLab->id);
+        $corsSession = LabSession::findByToken(substr($corsUrl, 5));
         $sameOrigin = $this->withHeaders(['Origin' => 'http://127.0.0.1:4173'])->get($corsUrl)->assertOk()->getContent();
-        $this->assertStringContainsString('notification-labsolved-hidden', $sameOrigin);
+        $this->assertStringNotContainsString('id="notification-flagcaptured"', $sameOrigin);
         $evilOrigin = $this->withHeaders(['Origin' => 'https://attacker.example'])->get($corsUrl)->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $evilOrigin);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $evilOrigin);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($corsUrl.'/submit-solution', ['answer' => $corsSession->ctfFlag()])->assertOk()->getContent());
 
-        // 5. Cache Poisoning & Host Header Inspector: X-Forwarded-Host header triggers solve
+        // 5. Cache Poisoning & Host Header Inspector: X-Forwarded-Host header captures flag -> submit solves
         $cacheLab = Lab::where('category_id', 'web-cache-poisoning')->orderBy('sort_order')->firstOrFail();
         $cacheUrl = $this->launchPath($this->alice, $cacheLab->id);
-        $cacheSolve = $this->withHeaders(['X-Forwarded-Host' => 'exploit-attacker.local'])->get($cacheUrl)->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $cacheSolve);
+        $cacheSession = LabSession::findByToken(substr($cacheUrl, 5));
+        $cacheCap = $this->withHeaders(['X-Forwarded-Host' => 'exploit-attacker.local'])->get($cacheUrl)->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $cacheCap);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($cacheUrl.'/submit-solution', ['answer' => $cacheSession->ctfFlag()])->assertOk()->getContent());
 
-        // 6. JWT alg:none forged token solves JWT lab
+        // 6. JWT alg:none forged token captures flag -> submit solves
         $jwtLab = Lab::where('category_id', 'jwt')->orderBy('sort_order')->firstOrFail();
         $jwtUrl = $this->launchPath($this->alice, $jwtLab->id);
+        $jwtSession = LabSession::findByToken(substr($jwtUrl, 5));
         $hdr = rtrim(strtr(base64_encode('{"alg":"none","typ":"JWT"}'), '+/', '-_'), '=');
         $pld = rtrim(strtr(base64_encode('{"sub":"administrator","role":"administrator"}'), '+/', '-_'), '=');
         $forgedJwt = "{$hdr}.{$pld}.";
-        $jwtSolve = $this->post($jwtUrl.'/jwt', ['jwtToken' => $forgedJwt])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $jwtSolve);
+        $jwtCap = $this->post($jwtUrl.'/jwt', ['jwtToken' => $forgedJwt])->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $jwtCap);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($jwtUrl.'/submit-solution', ['answer' => $jwtSession->ctfFlag()])->assertOk()->getContent());
 
-        // 7. Prototype Pollution JSON __proto__ solves
+        // 7. Prototype Pollution JSON __proto__ captures flag -> submit solves
         $protoLab = Lab::where('category_id', 'prototype-pollution')->orderBy('sort_order')->firstOrFail();
         $protoUrl = $this->launchPath($this->alice, $protoLab->id);
-        $protoSolve = $this->post($protoUrl, ['protoPayload' => '{"__proto__":{"isAdmin":true}}'])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $protoSolve);
+        $protoSession = LabSession::findByToken(substr($protoUrl, 5));
+        $protoCap = $this->post($protoUrl, ['protoPayload' => '{"__proto__":{"isAdmin":true}}'])->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $protoCap);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($protoUrl.'/submit-solution', ['answer' => $protoSession->ctfFlag()])->assertOk()->getContent());
 
-        // 8. Insecure Deserialization PHP serialized object solves
+        // 8. Insecure Deserialization PHP serialized object captures flag -> submit solves
         $deserLab = Lab::where('category_id', 'insecure-deserialization')->orderBy('sort_order')->firstOrFail();
         $deserUrl = $this->launchPath($this->alice, $deserLab->id);
-        $deserSolve = $this->post($deserUrl.'/_workbench/probe', ['deserPayload' => 'O:4:"User":2:{s:8:"username";s:6:"carlos";s:5:"admin";b:1;}'])->assertOk()->getContent();
-        $this->assertStringContainsString('class="notification-labsolved"', $deserSolve);
+        $deserSession = LabSession::findByToken(substr($deserUrl, 5));
+        $deserCap = $this->post($deserUrl.'/_workbench/probe', ['deserPayload' => 'O:4:"User":2:{s:8:"username";s:6:"carlos";s:5:"admin";b:1;}'])->assertOk()->getContent();
+        $this->assertStringContainsString('id="notification-flagcaptured"', $deserCap);
+        $this->assertStringContainsString('class="notification-labsolved"', $this->post($deserUrl.'/submit-solution', ['answer' => $deserSession->ctfFlag()])->assertOk()->getContent());
 
         // 9. Information Disclosure /.git/HEAD exposes per-session admin secret
         $infoLab = Lab::where('category_id', 'information-disclosure')->orderBy('sort_order')->firstOrFail();

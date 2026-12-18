@@ -331,11 +331,21 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $launchAlice = $this->get("/academy/labs/launch/{$sqliLab->id}");
         $aliceLabUrl = (string) parse_url((string) $launchAlice->headers->get('Location'), PHP_URL_PATH);
         $this->assertMatchesRegularExpression('#^/lab/[a-f0-9]{32}$#', $aliceLabUrl);
+        $aliceSession = LabSession::findByToken(substr($aliceLabUrl, 5));
+        $this->assertNotNull($aliceSession);
+        $aliceFlag = $aliceSession->ctfFlag();
+        $this->assertMatchesRegularExpression('/^SDL\{[a-f0-9]{24}\}$/', $aliceFlag);
 
-        // User A solves SQLi lab via exploit trigger on her isolated capability URL
-        $solveRes = $this->get($aliceLabUrl.'?category='.urlencode("Gifts' OR 1=1--"));
-        $solveRes->assertOk();
-        $this->assertStringContainsString('class="notification-labsolved"', $solveRes->getContent());
+        // User A exploits SQLi lab -> captures SDL{...} flag, NOT solved until flag is submitted
+        $exploitRes = $this->get($aliceLabUrl.'?category='.urlencode("Gifts' OR 1=1--"));
+        $exploitRes->assertOk()->assertHeader('X-Lab-Flag-Captured', 'true')->assertHeader('X-SecDevLab-Flag', $aliceFlag);
+        $this->assertStringContainsString('id="notification-flagcaptured"', $exploitRes->getContent());
+        $this->assertStringContainsString('notification-labsolved-hidden', $exploitRes->getContent());
+        $this->assertStringContainsString('(0 solved)', $this->get('/web-security/all-labs')->assertOk()->getContent());
+
+        // User A submits her SDL{...} flag from Tab 1 (Lab Detail endpoint) -> marks Solved & awards points
+        $this->post("/academy/labs/{$sqliLab->id}/submit-flag", ['answer' => $aliceFlag])
+            ->assertRedirect($sqliLab->href);
 
         // Verify User A sees 1 solved lab on All Labs and Account page
         $allLabsAlice = $this->get('/web-security/all-labs')->assertOk()->getContent();

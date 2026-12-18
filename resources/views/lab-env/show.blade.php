@@ -35,6 +35,9 @@
                 <span>{{ __('academy.workbench.progress_saved', ['brand' => $brandName]) }}</span>
                 @if (!$isMystery || $revealMystery || $autoSolved)
                     <a class="lw-btn" href="{{ $lab->href }}">{{ __('academy.workbench.continue_learning') }} &rarr;</a>
+                    @if (!empty($nextLab))
+                        <a class="lw-btn lw-btn--primary" href="{{ $nextLab->href }}">{{ __('academy.workbench.next_lab') }} &rarr;</a>
+                    @endif
                 @endif
             </div>
         </div>
@@ -94,20 +97,18 @@
                     <a class="lw-btn lw-btn--primary" href="{{ $basePath !== '' ? $basePath : '/' }}?mystery=1&amp;reveal=1">{{ __('academy.workbench.reveal_objective') }}</a>
                 @endif
 
-                @if (!empty($profile['hasSubmitSolution']) || !empty($profile['requiresSubmitAfterExfil']))
-                    <details class="ps-inline-details">
-                        <summary id="submitSolution" class="lw-btn lw-btn--primary">{{ __('academy.workbench.submit_solution') }}</summary>
-                        <div id="submit-solution-modal" class="ps-inline-details__panel">
-                            <form method="POST" action="{{ $basePath }}/submit-solution" class="lw-form">
-                                <label for="solution-answer-input">{{ __('academy.workbench.submit_prompt') }}</label>
-                                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
-                                    <input type="text" name="answer" id="solution-answer-input" placeholder="{{ __('academy.workbench.submit_placeholder') }}" style="flex:1 1 180px;min-width:0;margin:0" required>
-                                    <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.submit_btn') }}</button>
-                                </div>
-                            </form>
-                        </div>
-                    </details>
-                @endif
+                <details class="ps-inline-details">
+                    <summary id="submitSolution" class="lw-btn lw-btn--primary">{{ __('academy.workbench.submit_solution') }}</summary>
+                    <div id="submit-solution-modal" class="ps-inline-details__panel">
+                        <form method="POST" action="{{ $basePath }}/submit-solution" class="lw-form">
+                            <label for="solution-answer-input">{{ __('academy.workbench.submit_prompt') }}</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+                                <input type="text" name="answer" id="solution-answer-input" placeholder="{{ __('academy.workbench.submit_placeholder') }}" class="lw-mono" style="flex:1 1 180px;min-width:0;margin:0" required>
+                                <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.submit_btn') }}</button>
+                            </div>
+                        </form>
+                    </div>
+                </details>
 
                 @if (!empty($profile['hasExploitServer']))
                     <a id="exploit-link" class="lw-btn lw-btn--accent" href="{{ $basePath }}/exploit-server">{{ __('academy.workbench.go_exploit_server') }}</a>
@@ -117,10 +118,18 @@
                     <a id="email-link" class="lw-btn lw-btn--accent" href="{{ $basePath }}/email">{{ __('academy.workbench.email_client') }}</a>
                 @endif
 
-                <a class="lw-btn" href="/academy/labs/session/{{ $session->instance_token }}/control">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                    <span>{{ __('academy.workbench.reset_renew') }}</span>
-                </a>
+                <form method="POST" action="{{ $basePath }}/_reset" style="display:inline;margin:0">
+                    <button type="submit" class="lw-btn">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        <span>{{ __('academy.workbench.reset_1click') }}</span>
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ $basePath }}/_renew" style="display:inline;margin:0">
+                    <button type="submit" class="lw-btn" title="{{ __('academy.labs.renew_ttl') }}">
+                        <span>{{ __('academy.workbench.renew_1click') }}</span>
+                    </button>
+                </form>
 
                 <form method="POST" action="{{ $basePath }}/_locale" style="display:inline;margin:0">
                     <div class="lw-pill-switch" role="group" aria-label="{{ __('academy.workbench.switch_language') }}">
@@ -187,7 +196,21 @@
         <div class="lw-alert lw-alert--error">{{ $submitSolutionError }}</div>
     @endif
 
-    @if ($exfiltrated && !$autoSolved && !empty($profile['requiresMultiStep']))
+    @if (!empty($flagCaptured) && !$autoSolved)
+        <div id="notification-flagcaptured" class="lw-alert lw-alert--info" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div>
+                <div style="font-weight:700;color:var(--lw-heading);margin-bottom:4px">{{ __('academy.workbench.flag_captured_title') }}</div>
+                <div style="font-size:0.85rem;margin-bottom:6px">{{ __('academy.workbench.flag_captured_sub') }}</div>
+                <code id="captured-ctf-flag" class="lw-mono" style="display:inline-block;padding:5px 10px;border-radius:6px;background:var(--lw-surface);border:1px solid var(--lw-border);font-weight:700;font-size:0.9rem;user-select:all">{{ $ctfFlag }}</code>
+            </div>
+            <form method="POST" action="{{ $basePath }}/submit-solution" class="lw-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0">
+                <input type="text" name="answer" aria-label="{{ __('academy.workbench.submit_flag_btn') }}" placeholder="{{ __('academy.workbench.submit_flag_placeholder') }}" class="lw-mono" style="width:240px;max-width:100%;margin:0" required>
+                <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.submit_flag_btn') }}</button>
+            </form>
+        </div>
+    @endif
+
+    @if ($exfiltrated && empty($flagCaptured) && !$autoSolved && !empty($profile['requiresMultiStep']))
         <div class="lw-alert lw-alert--warning">
             {{ __('academy.workbench.step1_banner', ['next' => !empty($profile['requiresLoginAfterExfil']) ? __('academy.workbench.step1_next_login') : __('academy.workbench.step1_next_submit')]) }}
         </div>

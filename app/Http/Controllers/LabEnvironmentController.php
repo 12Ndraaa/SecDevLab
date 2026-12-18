@@ -92,6 +92,25 @@ class LabEnvironmentController extends Controller
             ]);
         }
 
+        if ($subRoute === '_reset' && $request->isMethod('POST')) {
+            $wasMystery = $session->isMystery();
+            $session->resetState('light', true, $labLocale);
+            $session->setInitialHost($request->getHttpHost());
+            $target = $this->urlService->launchRedirectTarget($session, $wasMystery ? ['mystery' => 1] : [], $request);
+
+            return new Response('', 302, [
+                'Location' => $target,
+            ]);
+        }
+
+        if ($subRoute === '_renew' && $request->isMethod('POST')) {
+            $session->renewTtl();
+
+            return new Response('', 302, [
+                'Location' => $basePath !== '' ? $basePath : '/',
+            ]);
+        }
+
         if ($session->isExpired()) {
             if ($request->header('X-Academy-Repeater') === '1' || $request->expectsJson()) {
                 return response(
@@ -366,6 +385,17 @@ class LabEnvironmentController extends Controller
         // 5. X-Academy-Repeater JSON mode
         if ($request->header('X-Academy-Repeater') === '1') {
             $trig = $this->triggerService->evaluate($lab, $subRoute, $params, $rawBody, $cookieHeader, $session, $requestHeaders);
+            $repeaterHeaders = [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'X-Lab-Solved' => $trig['autoSolved'] ? 'true' : 'false',
+                'X-Lab-Flag-Captured' => ! empty($trig['flagCaptured']) ? 'true' : 'false',
+                'X-Lab-Exfiltrated' => $trig['exfiltrated'] ? 'true' : 'false',
+                'X-Lab-Instance' => (string) $session->instance_token,
+                'Cache-Control' => 'no-store',
+            ];
+            if (! empty($trig['flagCaptured'])) {
+                $repeaterHeaders['X-SecDevLab-Flag'] = $session->ctfFlag();
+            }
 
             return response(
                 json_encode([
@@ -373,24 +403,22 @@ class LabEnvironmentController extends Controller
                     'path' => $request->getRequestUri(),
                     'instanceToken' => $session->instance_token,
                     'exfiltrated' => $trig['exfiltrated'],
+                    'flagCaptured' => ! empty($trig['flagCaptured']),
+                    'ctfFlag' => ! empty($trig['flagCaptured']) ? $session->ctfFlag() : null,
                     'autoSolved' => $trig['autoSolved'],
                     'secret' => ($trig['exfiltrated'] || $trig['autoSolved']) ? $session->secret('carlos_secret') : null,
                     'status' => $trig['autoSolved']
                         ? __('academy.workbench.repeater_solved')
-                        : ($trig['exfiltrated']
-                            ? __('academy.workbench.repeater_exfil')
-                            : ($trig['exploitMissingPayload']
-                                ? __('academy.workbench.empty_exploit_error')
-                                : __('academy.workbench.repeater_processed'))),
+                        : (! empty($trig['flagCaptured'])
+                            ? __('academy.workbench.repeater_flag_captured')
+                            : ($trig['exfiltrated']
+                                ? __('academy.workbench.repeater_exfil')
+                                : ($trig['exploitMissingPayload']
+                                    ? __('academy.workbench.empty_exploit_error')
+                                    : __('academy.workbench.repeater_processed')))),
                 ], JSON_UNESCAPED_SLASHES),
                 200,
-                [
-                    'Content-Type' => 'application/json; charset=utf-8',
-                    'X-Lab-Solved' => $trig['autoSolved'] ? 'true' : 'false',
-                    'X-Lab-Exfiltrated' => $trig['exfiltrated'] ? 'true' : 'false',
-                    'X-Lab-Instance' => (string) $session->instance_token,
-                    'Cache-Control' => 'no-store',
-                ]
+                $repeaterHeaders
             );
         }
 
@@ -459,6 +487,7 @@ class LabEnvironmentController extends Controller
                     if (str_contains($xm[1], 'hostname')) {
                         $session->exfiltrated = true;
                         $session->save();
+                        $session->markFlagCaptured();
                     }
                 }
             }
@@ -579,12 +608,13 @@ class LabEnvironmentController extends Controller
             if ($entReplacement !== '') {
                 $fileBuffer = str_replace('&'.$entName.';', $entReplacement, $fileBuffer);
                 if (! str_contains($fileBuffer, $entReplacement)) {
-                    $fileBuffer .= "\n<!-- {$entReplacement} -->";
+                    $fileBuffer .= "\n<!-- {$entReplacement} | CTF Flag: {$session->ctfFlag()} -->";
                 }
                 if (! $session->exfiltrated) {
                     $session->exfiltrated = true;
                     $session->save();
                 }
+                $session->markFlagCaptured();
             }
         }
 
@@ -602,12 +632,18 @@ class LabEnvironmentController extends Controller
         if ($canExec) {
             $evaluated = $this->phpEvaluator->evaluate($fileBuffer, $request->query(), $session);
             $isBinaryImg = $this->phpEvaluator->hasValidImageMagicBytes($evaluated['outputBuffer']);
-
-            return response($evaluated['outputBuffer'], 200, [
+            $execHeaders = [
                 'Content-Type' => $isBinaryImg ? 'application/octet-stream' : 'text/html; charset=utf-8',
                 'X-Lab-Exfiltrated' => $evaluated['exfiltrated'] ? 'true' : 'false',
+                'X-Lab-Flag-Captured' => $session->isFlagCaptured() ? 'true' : 'false',
+                'X-Lab-Solved' => $session->instance_solved ? 'true' : 'false',
                 'Cache-Control' => 'no-store',
-            ]);
+            ];
+            if ($session->isFlagCaptured()) {
+                $execHeaders['X-SecDevLab-Flag'] = $session->ctfFlag();
+            }
+
+            return response($evaluated['outputBuffer'], 200, $execHeaders);
         }
 
         $mimeType = self::MIME_BY_EXT[$ext] ?? ($record->content_type ?: 'application/octet-stream');
@@ -615,6 +651,10 @@ class LabEnvironmentController extends Controller
             'Content-Type' => $mimeType,
             'Cache-Control' => 'no-store',
         ];
+        if ($session->isFlagCaptured()) {
+            $headers['X-SecDevLab-Flag'] = $session->ctfFlag();
+            $headers['X-Lab-Flag-Captured'] = 'true';
+        }
         if (in_array($ext, ['.html', '.htm', '.svg'], true)) {
             $headers['Content-Security-Policy'] = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:";
         }
@@ -629,26 +669,23 @@ class LabEnvironmentController extends Controller
 
         if ($isPathTraversalLab && (str_contains($fn, '..') || str_contains($fn, 'passwd') || str_contains($fn, 'secret'))) {
             $session->exfiltrated = true;
-            if (empty($profile['requiresMultiStep'])) {
-                $session->instance_solved = true;
-                if (! $session->solved) {
-                    $session->solved = true;
-                    $session->solved_at = now();
-                }
-            }
             $session->save();
+            $session->markFlagCaptured();
 
             $mockLines = implode("\n", [
                 'root:x:0:0:root:/root:/bin/bash',
                 'daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin',
                 'carlos:x:1001:1001::/home/carlos:/bin/bash',
                 '# /home/carlos/secret: '.$session->secret('file_secret'),
+                '# CTF Flag: '.$session->ctfFlag(),
                 '',
             ]);
 
             return response($mockLines, 200, [
                 'Content-Type' => 'text/plain; charset=utf-8',
                 'X-Lab-Solved' => $session->instance_solved ? 'true' : 'false',
+                'X-Lab-Flag-Captured' => 'true',
+                'X-SecDevLab-Flag' => $session->ctfFlag(),
                 'Cache-Control' => 'no-store',
             ]);
         }
@@ -880,7 +917,7 @@ class LabEnvironmentController extends Controller
 
         $cartMessage = '';
         if ($activeView === 'cart' && $isPost) {
-            $cartMessage = $triggers['autoSolved']
+            $cartMessage = ($triggers['autoSolved'] || $triggers['cartExploitTriggered'] || ! empty($triggers['flagCaptured']))
                 ? __('academy.workbench.cart_success')
                 : __('academy.workbench.cart_insufficient');
         }
@@ -904,9 +941,7 @@ class LabEnvironmentController extends Controller
 
         $submitSolutionError = '';
         if ($subRoute === 'submit-solution' && $isPost && ! $triggers['autoSolved']) {
-            $submitSolutionError = ! empty($profile['requiresSubmitAfterExfil']) && ! $triggers['exfiltrated']
-                ? __('academy.workbench.solution_need_exfil')
-                : __('academy.workbench.solution_wrong');
+            $submitSolutionError = (string) ($triggers['flagSubmissionError'] ?? '') ?: __('academy.workbench.solution_wrong');
         }
 
         // Contextual Workbench Execution & Telemetry Logging
@@ -919,9 +954,13 @@ class LabEnvironmentController extends Controller
 
         $exploitState = is_array($session->exploit_state) ? $session->exploit_state : [];
         $sessionJwt = $session->buildSessionJwt($currentUser !== '' ? $currentUser : null);
+        $flagCaptured = ! empty($triggers['flagCaptured']) || $session->isFlagCaptured();
+        $ctfFlag = $session->ctfFlag();
+        $nextLab = $lab->nextInCategory();
 
         $html = view('lab-env.show', [
             'lab' => $lab,
+            'nextLab' => $nextLab,
             'session' => $session,
             'profile' => $profile,
             'archetype' => $archetype,
@@ -944,6 +983,8 @@ class LabEnvironmentController extends Controller
             'uploadMsg' => $params['uploadMsg'] ?? '',
             'cookieHeader' => $cookieHeader,
             'exfiltrated' => $triggers['exfiltrated'],
+            'flagCaptured' => $flagCaptured,
+            'ctfFlag' => $ctfFlag,
             'autoSolved' => $triggers['autoSolved'],
             'academySolved' => (bool) $session->solved,
             'validLoginTriggered' => $triggers['validLoginTriggered'],
@@ -985,7 +1026,12 @@ class LabEnvironmentController extends Controller
         $headers = array_merge([
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'X-Lab-Solved' => $triggers['autoSolved'] ? 'true' : 'false',
+            'X-Lab-Flag-Captured' => $flagCaptured ? 'true' : 'false',
         ], $extraHeaders);
+        if ($flagCaptured) {
+            $headers['X-SecDevLab-Flag'] = $ctfFlag;
+        }
         if (str_contains($lab->href, 'targeted-using-an-unknown-header')) {
             $headers['Vary'] = 'User-Agent';
         }
@@ -1054,9 +1100,12 @@ class LabEnvironmentController extends Controller
         bool $isPost
     ): array {
         $cid = $lab->category_id;
+        $goalHit = $triggers['autoSolved'] || ! empty($triggers['flagCaptured']);
         $status = $triggers['autoSolved']
             ? __('academy.workbench.out_status_solved')
-            : ($triggers['exfiltrated'] ? __('academy.workbench.out_status_exfil') : '200 OK');
+            : (! empty($triggers['flagCaptured'])
+                ? __('academy.workbench.repeater_flag_captured')
+                : ($triggers['exfiltrated'] ? __('academy.workbench.out_status_exfil') : '200 OK'));
 
         $out = [
             'status' => $status,
@@ -1162,7 +1211,7 @@ class LabEnvironmentController extends Controller
                         'method' => $apiMethod,
                         'allowed_methods' => ['GET', 'PATCH', 'DELETE', 'OPTIONS'],
                         'reset_token' => $session->secret('forgot_password_token'),
-                        'result' => $triggers['autoSolved'] ? __('academy.workbench.out_api_executed') : __('academy.workbench.out_api_reachable'),
+                        'result' => $goalHit ? __('academy.workbench.out_api_executed') : __('academy.workbench.out_api_reachable'),
                     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
                 } else {
                     $out['body'] = json_encode([
@@ -1198,7 +1247,7 @@ class LabEnvironmentController extends Controller
             $deser = trim((string) ($params['deserPayload'] ?? ''));
             if ($deser !== '') {
                 $out['headline'] = __('academy.workbench.out_deser_headline');
-                $out['body'] = $triggers['autoSolved']
+                $out['body'] = $goalHit
                     ? __('academy.workbench.out_deser_solved')
                     : __('academy.workbench.out_deser_preview', ['payload' => $deser]);
             }
@@ -1215,7 +1264,7 @@ class LabEnvironmentController extends Controller
                     $session->addBlogComment($postId, 'Carlos Montoya (Captured Request)', $capturedReq);
                 }
                 $out['headline'] = __('academy.workbench.out_smug_headline');
-                $out['body'] = $triggers['autoSolved']
+                $out['body'] = $goalHit
                     ? __('academy.workbench.out_smug_solved')
                     : __('academy.workbench.out_smug_forwarded', ['bytes' => strlen($smug)]);
             }
@@ -1226,7 +1275,7 @@ class LabEnvironmentController extends Controller
                 if (! empty($lab->profile['requiresSubmitAfterExfil']) && $triggers['exfiltrated']) {
                     $out['body'] = 'Child process stdout (/home/carlos/secret): '.$session->secret('carlos_secret');
                 } else {
-                    $out['body'] = $triggers['autoSolved']
+                    $out['body'] = $goalHit
                         ? __('academy.workbench.out_proto_solved')
                         : __('academy.workbench.out_proto_safe');
                 }
@@ -1251,7 +1300,7 @@ class LabEnvironmentController extends Controller
                 }
             }
         } elseif ($cid === 'essential-skills') {
-            if ($triggers['autoSolved'] || str_contains(strtolower($rawBody.' '.implode(' ', $params)), 'passwd')) {
+            if ($goalHit || str_contains(strtolower($rawBody.' '.implode(' ', $params)), 'passwd')) {
                 $out['headline'] = 'Targeted Scan Probe Output';
                 $out['body'] = "root:x:0:0:root:/root:/bin/bash\ncarlos:x:1001:1001::/home/carlos:/bin/bash";
             }
@@ -1265,7 +1314,7 @@ class LabEnvironmentController extends Controller
             $jwtIn = trim((string) ($params['jwtToken'] ?? ''));
             if ($jwtIn !== '') {
                 $out['headline'] = __('academy.workbench.out_jwt_headline');
-                $out['body'] = $triggers['autoSolved']
+                $out['body'] = ($goalHit || $triggers['jwtExploitTriggered'])
                     ? __('academy.workbench.out_jwt_solved')
                     : __('academy.workbench.out_jwt_valid');
             }

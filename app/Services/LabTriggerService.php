@@ -176,6 +176,16 @@ class LabTriggerService
             );
         }
 
+        if ($subRoute === 'submit-solution') {
+            $flagSubmission = $this->submitFlag($lab, $session, $answerParam !== '' ? $answerParam : $rawBody);
+
+            return $this->buildResult(
+                $solutionTokens,
+                $session,
+                ['flagSubmissionError' => $flagSubmission['error']]
+            );
+        }
+
         $evalParams = $params;
         unset($evalParams['solve'], $evalParams['reset'], $evalParams['mystery'], $evalParams['reveal'], $evalParams['ui_theme']);
         $cleanCookieHeader = $this->extractLabCookies($cookieHeader, $session);
@@ -474,27 +484,21 @@ class LabTriggerService
             }
         }
 
-        $stepSolved = false;
+        $flagGoalReached = false;
         if (! empty($profile['requiresLoginAfterExfil'])) {
             if ($validAdminLogin && ($session->exfiltrated || $passParam === $adminPassword)) {
-                $stepSolved = true;
+                $flagGoalReached = true;
             }
-        } elseif (! empty($profile['requiresSubmitAfterExfil'])) {
-            $stepSolved = $validSecretSubmitted && (bool) $session->exfiltrated;
         } else {
-            $stepSolved = $categorySpecificTriggered || ($submitSolutionAllowed && $validSecretSubmitted);
+            $flagGoalReached = $categorySpecificTriggered
+                || (! empty($profile['requiresSubmitAfterExfil']) && (bool) $session->exfiltrated);
         }
 
-        if ($stepSolved) {
-            if (! $session->instance_solved) {
-                $session->instance_solved = true;
-                $dirty = true;
-            }
-            if (! $session->solved) {
-                $session->solved = true;
-                $session->solved_at = now();
-                $dirty = true;
-            }
+        if ($flagGoalReached && ! $session->isFlagCaptured()) {
+            $wb = is_array($session->workbench_state) ? $session->workbench_state : [];
+            $wb['_flag_captured'] = true;
+            $session->workbench_state = $wb;
+            $dirty = true;
         }
 
         if ($dirty) {
@@ -523,6 +527,82 @@ class LabTriggerService
             'httpExploitTriggered' => $rawCors || $rawCachePoison || $rawHostHeader || $rawSmuggling || $rawDeser || $rawInfoDisc || $rawCacheDecep,
             'exploitMissingPayload' => false,
         ]);
+    }
+
+    /**
+     * Validate CTF Flag submission (SDL{...}) or compatible per-session exfiltrated secrets on secret-submission labs.
+     *
+     * @return array{ok: bool, reason: string, error: string}
+     */
+    public function submitFlag(Lab $lab, LabSession $session, string $submittedAnswer): array
+    {
+        $profile = is_array($lab->profile) ? $lab->profile : [];
+        $trimmed = trim($submittedAnswer);
+        if ($trimmed === '') {
+            return [
+                'ok' => false,
+                'reason' => 'empty',
+                'error' => __('academy.workbench.flag_empty'),
+            ];
+        }
+
+        $exfilCountsAsCapture = empty($profile['requiresLoginAfterExfil']) && (bool) $session->exfiltrated;
+        if (! $session->isFlagCaptured() && ! $exfilCountsAsCapture) {
+            return [
+                'ok' => false,
+                'reason' => 'not_captured',
+                'error' => __('academy.workbench.solution_need_exfil'),
+            ];
+        }
+
+        $expectedFlag = $session->ctfFlag();
+        $matched = hash_equals($expectedFlag, $trimmed);
+
+        if (! $matched && (! empty($profile['hasSubmitSolution']) || ! empty($profile['requiresSubmitAfterExfil']))) {
+            $compatibleSecrets = array_filter([
+                $session->secret('carlos_secret'),
+                $session->secret('file_secret'),
+                $session->secret('admin_password'),
+                $session->secret('carlos_api_key'),
+                $session->secret('aws_secret'),
+                $session->secret('hostname'),
+                $lab->category_id === 'information-disclosure' ? $session->secret('framework_version', 'Apache Struts 2 2.3.31') : '',
+                $lab->category_id === 'information-disclosure' ? '2.3.31' : '',
+            ], static fn (string $v): bool => $v !== '');
+
+            foreach ($compatibleSecrets as $candidate) {
+                if ($trimmed === $candidate || ($lab->category_id === 'information-disclosure' && str_contains($trimmed, $candidate))) {
+                    $matched = true;
+                    break;
+                }
+            }
+        }
+
+        if (! $matched) {
+            return [
+                'ok' => false,
+                'reason' => 'wrong',
+                'error' => __('academy.workbench.solution_wrong'),
+            ];
+        }
+
+        $wb = is_array($session->workbench_state) ? $session->workbench_state : [];
+        if (empty($wb['_flag_captured'])) {
+            $wb['_flag_captured'] = true;
+            $session->workbench_state = $wb;
+        }
+        $session->instance_solved = true;
+        if (! $session->solved) {
+            $session->solved = true;
+            $session->solved_at = now();
+        }
+        $session->save();
+
+        return [
+            'ok' => true,
+            'reason' => 'solved',
+            'error' => '',
+        ];
     }
 
     /**
@@ -555,6 +635,8 @@ class LabTriggerService
             'httpExploitTriggered' => false,
             'exploitMissingPayload' => false,
             'exfiltrated' => (bool) $session->exfiltrated,
+            'flagCaptured' => $session->isFlagCaptured(),
+            'flagSubmissionError' => '',
             'autoSolved' => (bool) $session->instance_solved,
         ], $overrides);
     }
@@ -627,17 +709,15 @@ class LabTriggerService
         if ($isExploit) {
             if ($needsSubmitExfil) {
                 $session->exfiltrated = true;
-                $reply = 'Scanner diagnostic trace — user carlos apiKey: '.$session->secret('carlos_api_key');
+                $reply = 'Scanner diagnostic trace — user carlos apiKey: '.$session->secret('carlos_api_key').' | CTF Flag: '.$session->ctfFlag();
             } else {
-                $session->instance_solved = true;
-                if (! $session->solved) {
-                    $session->solved = true;
-                    $session->solved_at = now();
-                }
-                $reply = $isWebsocketLab
+                $reply = ($isWebsocketLab
                     ? __('academy.workbench.chat_ws_solved')
-                    : __('academy.workbench.chat_ai_solved');
+                    : __('academy.workbench.chat_ai_solved')).' | CTF Flag: '.$session->ctfFlag();
             }
+            $wb = is_array($session->workbench_state) ? $session->workbench_state : [];
+            $wb['_flag_captured'] = true;
+            $session->workbench_state = $wb;
         }
 
         $history = is_array($session->chat_history) ? $session->chat_history : [];

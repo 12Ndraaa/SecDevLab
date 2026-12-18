@@ -207,6 +207,9 @@ class SandboxedPhpEvaluator
             $session->exfiltrated = true;
             $session->save();
         }
+        if ($exfiltrated && ! $session->isFlagCaptured()) {
+            $session->markFlagCaptured();
+        }
 
         return [
             'outputBuffer' => implode('', $outChunks),

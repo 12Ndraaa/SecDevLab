@@ -92,6 +92,7 @@ Route::middleware('auth')->group(function () {
         ->where('token', '[a-f0-9]{32,64}');
     Route::post('/academy/labs/{labId}/reset', [AcademyController::class, 'resetLabById']);
     Route::post('/academy/labs/{labId}/renew', [AcademyController::class, 'renewLabById']);
+    Route::post('/academy/labs/{labId}/submit-flag', [AcademyController::class, 'submitLabFlag']);
 });
 
 // 5. Widget & Session Helper Endpoints

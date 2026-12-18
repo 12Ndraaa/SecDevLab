@@ -1,5 +1,5 @@
 <div id="MysteryLabWidget" class="vla-mystery-widget">
-    <form method="GET" action="/web-security/mystery-lab-challenge/launch" class="vla-filter-card">
+    <form method="GET" action="/web-security/mystery-lab-challenge/launch" target="_blank" class="vla-filter-card">
         <div class="vla-mystery-grid">
             <div class="vla-field">
                 <label for="mystery-level"><strong>{{ __('academy.widgets.mystery_level') }}</strong></label>

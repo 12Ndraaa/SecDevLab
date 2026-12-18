@@ -8,6 +8,7 @@ use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\User;
 use App\Services\LabArchetypeResolver;
+use App\Services\LabTriggerService;
 use App\Services\LabUrlService;
 use App\Services\PageLocalization;
 use App\Services\WidgetRenderer;
@@ -410,6 +411,36 @@ class AcademyController extends Controller
         return $urlService->isSubdomainMode() ? redirect()->away($target) : redirect($target);
     }
 
+    public function submitLabFlag(Request $request, string $labId, LabTriggerService $triggerService): RedirectResponse
+    {
+        $lab = Lab::find(strtolower($labId));
+        if (! $lab) {
+            abort(404);
+        }
+
+        /** @var int $userId */
+        $userId = (int) Auth::id();
+        $session = LabSession::where('user_id', $userId)
+            ->where('lab_id', strtolower($lab->id))
+            ->first();
+
+        if (! $session || $session->isExpired()) {
+            return redirect($lab->href)
+                ->with('flag_error', __('academy.labs.flag_no_session'));
+        }
+
+        $answer = (string) $request->input('answer', '');
+        $res = $triggerService->submitFlag($lab, $session, $answer);
+
+        if (! $res['ok']) {
+            return redirect($lab->href)
+                ->with('flag_error', $res['error']);
+        }
+
+        return redirect($lab->href)
+            ->with('flag_success', __('academy.labs.flag_solved_flash'));
+    }
+
     public function widgets(Request $request, WidgetRenderer $renderer): JsonResponse
     {
         $items = $request->json()->all();
@@ -602,6 +633,7 @@ class AcademyController extends Controller
             ? $urlService->launchRedirectTarget($activeSession)
             : null;
         $archetype = app(LabArchetypeResolver::class)->meta($lab);
+        $nextLab = $lab->nextInCategory();
 
         return view('lab-detail', [
             'lab' => $lab,
@@ -610,6 +642,7 @@ class AcademyController extends Controller
             'activeSession' => $activeSession,
             'instanceUrl' => $instanceUrl,
             'archetype' => $archetype,
+            'nextLab' => $nextLab,
             'cleanDescriptionHtml' => $cleanDescriptionHtml,
             'hintSections' => $hintSections,
             'otherSections' => $otherSections,
@@ -661,6 +694,15 @@ class AcademyController extends Controller
             static fn (array $m): string => $m[1],
             $html
         ) ?? $html;
+
+        // 2b. Ensure any lab launch anchor opens in a new tab
+        if (stripos($html, '/academy/labs/launch/') !== false || stripos($html, '/mystery-lab-challenge/launch') !== false) {
+            $html = preg_replace_callback(
+                '/<a\b(?![^>]*\btarget=)([^>]*\bhref=["\']\/(?:academy\/labs\/launch\/|web-security\/mystery-lab-challenge\/launch)[^"\']*["\'][^>]*)>/i',
+                static fn (array $m): string => '<a'.$m[1].' target="_blank" rel="noopener">',
+                $html
+            ) ?? $html;
+        }
 
         // 3. Clean <title> legacy "Web Security Academy" / "Akademi Keamanan Web" segments
         if (stripos($html, '<title>') !== false) {

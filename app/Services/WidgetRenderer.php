@@ -52,7 +52,7 @@ class WidgetRenderer
         if ($widgetId === 'academy-launchlab' && $labId) {
             $id = strtolower($labId);
 
-            return '<div class="container-buttons-left"><a class="button-orange" href="/academy/labs/launch/'.e($id).'"><span class="icon-erlenmeyer"></span>'.e(__('academy.labs.access_lab')).'</a></div>';
+            return '<div class="container-buttons-left"><a class="button-orange" href="/academy/labs/launch/'.e($id).'" target="_blank" rel="noopener"><span class="icon-erlenmeyer"></span>'.e(__('academy.labs.access_lab')).'</a></div>';
         }
 
         if ($widgetId === 'academy-accountstatus') {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CatalogLocalization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,7 +28,7 @@ class Lab extends Model
 
     public function localizedTitle(?string $locale = null): string
     {
-        return \App\Services\CatalogLocalization::labTitle(
+        return CatalogLocalization::labTitle(
             (string) $this->id,
             (string) $this->category_id,
             (string) $this->title,
@@ -37,7 +38,7 @@ class Lab extends Model
 
     public function localizedDescriptionHtml(?string $locale = null): string
     {
-        return \App\Services\CatalogLocalization::labDescriptionHtml(
+        return CatalogLocalization::labDescriptionHtml(
             (string) $this->id,
             (string) $this->category_id,
             (string) ($this->description_html ?? ''),
@@ -52,7 +53,7 @@ class Lab extends Model
     {
         $sections = is_array($this->sections) ? $this->sections : [];
 
-        return \App\Services\CatalogLocalization::labSections(
+        return CatalogLocalization::labSections(
             (string) $this->id,
             (string) $this->category_id,
             $sections,
@@ -99,5 +100,13 @@ class Lab extends Model
             'EXPERT' => 'label-purple-small',
             default => 'label-light-green-small',
         };
+    }
+
+    public function nextInCategory(): ?self
+    {
+        return self::where('category_id', $this->category_id)
+            ->where('sort_order', '>', (int) $this->sort_order)
+            ->orderBy('sort_order')
+            ->first();
     }
 }
