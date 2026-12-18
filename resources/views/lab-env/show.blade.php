@@ -44,6 +44,7 @@
     </section>
 
     <section class="sdl-command-bar">
+        <input type="checkbox" id="lw-mobile-menu" class="lw-mobile-toggle-input">
         <div class="sdl-command-bar__top">
             <a class="sdl-command-brand" href="/" aria-label="{{ $brandName }}">
                 <img src="/content/images/logos/secdevlab-logo-wide-light.png?v={{ @filemtime(public_path('content/images/logos/secdevlab-logo-wide-light.png')) ?: '1' }}" alt="{{ $brandName }}" class="sdl-command-brand__logo" height="28">
@@ -54,18 +55,22 @@
                 <h2 id="banner-lab-title">{{ $isMystery && !$revealMystery && !$autoSolved ? __('academy.workbench.mystery_title') : $localizedLabTitle }}</h2>
             </div>
 
-            <div class="sdl-action-group">
-                <span class="lw-pill lw-pill--{{ $archetypeMeta['tone'] }}">{{ $archetypeMeta['short'] }}</span>
+            <div class="sdl-action-group sdl-command-bar__pills">
+                <span class="lw-pill lw-pill--{{ $archetypeMeta['tone'] }} lw-hide-mobile">{{ $archetypeMeta['short'] }}</span>
                 @if ($lab->category && (!$isMystery || $revealMystery || $autoSolved))
-                    <a class="lw-pill" href="{{ $lab->category->topic_route }}">{{ $localizedCategoryTitle }}</a>
+                    <a class="lw-pill lw-hide-mobile" href="{{ $lab->category->topic_route }}">{{ $localizedCategoryTitle }}</a>
                 @endif
                 <div class="widgetcontainer-lab-status {{ $autoSolved ? 'is-solved' : 'is-notsolved' }}" id="env-status-widget">
                     <span>{{ __('academy.workbench.status_lab') }}</span>
                     <p id="env-status-text">{{ $autoSolved ? __('academy.workbench.status_solved') : __('academy.workbench.status_not_solved') }}</p>
                 </div>
                 @if ($academySolved && !$autoSolved)
-                    <span class="lw-pill lw-pill--emerald">{{ __('academy.workbench.academy_solved_pill') }}</span>
+                    <span class="lw-pill lw-pill--emerald lw-hide-mobile">{{ __('academy.workbench.academy_solved_pill') }}</span>
                 @endif
+                <label for="lw-mobile-menu" class="lw-mobile-toggle-label" aria-label="{{ __('academy.nav.toggle_nav') }}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    <span>{{ __('academy.nav.menu') }}</span>
+                </label>
             </div>
         </div>
 

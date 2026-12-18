@@ -794,7 +794,9 @@ class LocalizationHeroAndUiAuditTest extends TestCase
     public function test_mobile_topbar_and_column_blocks_use_live_selectors_without_dead_vla_header_classes(): void
     {
         $academyCss = file_get_contents(public_path('content/academy-modern.css'));
+        $workbenchCss = file_get_contents(public_path('content/lab-workbench.css'));
         $this->assertIsString($academyCss);
+        $this->assertIsString($workbenchCss);
 
         $this->assertStringNotContainsString('.vla-header__inner', $academyCss);
         $this->assertStringNotContainsString('.vla-header__controls', $academyCss);
@@ -802,6 +804,25 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringContainsString('.vla-actions', $academyCss);
         $this->assertStringContainsString('.vla-account-dropdown__menu', $academyCss);
         $this->assertStringContainsString('.vla-learning-content .container-columns-block > a', $academyCss);
+
+        // Unified mobile navbar dropdown (both .vla-nav and .vla-actions collapse behind #vla-mobile-nav)
+        $this->assertStringContainsString('.vla-mobile-toggle-input:checked ~ .vla-actions', $academyCss);
+        $this->assertStringContainsString('.wrapper-large .container-academy > .nav-lhs #nav-main-id:checked ~ ul', $academyCss);
+
+        // Lab Workbench mobile dropdown menu (#lw-mobile-menu collapses .sdl-command-meta on mobile)
+        $this->assertStringContainsString('.lw-mobile-toggle-input:checked ~ .sdl-command-meta', $workbenchCss);
+
+        $allLabsHtml = $this->get('/web-security/all-labs')->assertOk()->getContent();
+        $this->assertStringContainsString('id="nav-main-id"', $allLabsHtml);
+
+        $user = User::where('email', 'user@secdevlab.local')->firstOrFail();
+        $lab = Lab::firstOrFail();
+        $launch = $this->actingAs($user)->get("/academy/labs/launch/{$lab->id}");
+        $labPath = (string) parse_url((string) $launch->headers->get('Location'), PHP_URL_PATH);
+        $benchHtml = $this->get($labPath)->assertOk()->getContent();
+        $this->assertStringContainsString('id="lw-mobile-menu"', $benchHtml);
+        $this->assertStringContainsString('for="lw-mobile-menu"', $benchHtml);
+        $this->assertStringNotContainsString('<script', strtolower($benchHtml));
     }
 
     public function test_legacy_css_collisions_broken_learning_path_steps_and_external_iframes_are_fixed(): void

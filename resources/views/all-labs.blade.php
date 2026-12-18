@@ -6,6 +6,8 @@
 <aside class="nav-lhs" id="tree-nav">
     <nav class="nav-lhs-scrollable">
         <a class="nav-back" href="/web-security/all-topics">&larr; {{ __('academy.labs.back_to_topics') }}</a>
+        <input type="checkbox" id="nav-main-id">
+        <label class="nav-label" for="nav-main-id"><span class="icon-arrow-head-down"></span></label>
         <h3>{{ __('academy.labs.topic_categories') }}</h3>
         <ul>
             @foreach ($allCategories as $catNav)

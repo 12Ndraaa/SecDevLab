@@ -350,6 +350,26 @@ code {
   gap: 7px;
 }
 
+.lw-mobile-toggle-input {
+  display: none;
+}
+
+.lw-mobile-toggle-label {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--lw-border-strong);
+  border-radius: 7px;
+  background: var(--lw-surface);
+  color: var(--lw-heading);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .lw-pill {
   display: inline-flex;
   align-items: center;
@@ -1271,6 +1291,59 @@ code {
 }
 
 @media (max-width: 760px) {
+  .lw-hide-mobile {
+    display: none !important;
+  }
+
+  .lw-mobile-toggle-label {
+    display: inline-flex;
+  }
+
+  .lw-mobile-toggle-input:checked ~ .sdl-command-bar__top .lw-mobile-toggle-label {
+    background: var(--lw-arch-soft);
+    border-color: var(--lw-arch-accent);
+    color: var(--lw-arch-accent);
+  }
+
+  .sdl-command-bar__top {
+    gap: 8px 10px;
+  }
+
+  .sdl-command-brand {
+    order: 1;
+  }
+
+  .sdl-command-bar__pills {
+    order: 2;
+    margin-left: auto;
+    width: auto !important;
+    flex-wrap: nowrap;
+  }
+
+  .sdl-command-title {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .sdl-command-meta {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-top: 10px;
+    margin-top: 2px;
+    border-top: 1px solid var(--lw-border);
+  }
+
+  .lw-mobile-toggle-input:checked ~ .sdl-command-meta {
+    display: flex;
+  }
+
+  .sdl-command-meta .sdl-telemetry-group,
+  .sdl-command-meta .sdl-action-group {
+    width: 100%;
+  }
+
   .ps-inline-details {
     position: static;
   }
@@ -1318,21 +1391,21 @@ code {
 
 @media (max-width: 480px) {
   .sdl-command-bar__top {
-    gap: 8px;
+    gap: 6px 8px;
   }
 
   .sdl-command-title {
     flex-basis: 100%;
-    order: 2;
-  }
-
-  .sdl-command-bar__top > .sdl-action-group {
     order: 3;
-    width: 100%;
   }
 
-  .sdl-telemetry-group,
-  .sdl-action-group {
+  .sdl-command-bar__top > .sdl-command-bar__pills {
+    order: 2;
+    width: auto !important;
+  }
+
+  .sdl-command-meta .sdl-telemetry-group,
+  .sdl-command-meta .sdl-action-group {
     width: 100%;
     gap: 6px;
   }
