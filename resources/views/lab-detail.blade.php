@@ -33,14 +33,11 @@
 @section('content')
 <h1 class="heading-2">{{ __('academy.labs.lab_prefix') }}{{ $lab->localizedTitle() }}</h1>
 
-<div class="vla-badge-row" style="justify-content:space-between;margin-bottom:16px">
-    <div class="vla-badge-row">
-        @include('partials.widgets.lab-info', ['lab' => $lab, 'isSolved' => $isSolved])
-        @if (!empty($archetype))
-            <span class="vla-badge vla-badge--accent">{{ $archetype['short'] }}</span>
-        @endif
-    </div>
-    @include('partials.widget', ['id' => 'academy-sharepage'])
+<div class="vla-badge-row" style="margin-bottom:16px">
+    @include('partials.widgets.lab-info', ['lab' => $lab, 'isSolved' => $isSolved])
+    @if (!empty($archetype))
+        <span class="vla-badge vla-badge--accent">{{ $archetype['short'] }}</span>
+    @endif
 </div>
 
 {!! $cleanDescriptionHtml !!}
@@ -68,6 +65,9 @@
     <div>
         <div class="vla-badge-row" style="margin-bottom:6px">
             <span class="vla-badge vla-badge--accent">{{ __('academy.labs.isolated_target') }}</span>
+            @if (!empty($providedCredentials))
+                <span class="vla-mono-chip" id="provided-lab-creds">{{ __('academy.labs.test_creds_label') }} {{ implode(', ', $providedCredentials) }}</span>
+            @endif
             @if (!empty($instanceUrl) && !empty($activeSession))
                 <span class="vla-mono-chip">{{ __('academy.labs.token_label') }} {{ substr($activeSession->instance_token, 0, 12) }}&hellip;</span>
                 <span class="vla-badge vla-badge--solved">{{ __('academy.labs.ttl_label') }} {{ $activeSession->remainingLabel() }}</span>
@@ -77,6 +77,12 @@
         </div>
         @if (!empty($archetype))
             <div class="vla-muted-sm"><strong>{{ $archetype['label'] }}</strong>: {{ $archetype['description'] }}</div>
+        @endif
+        @if (!empty($absoluteInstanceUrl))
+            <div class="vla-muted-sm" style="margin-top:6px;word-break:break-all">
+                <strong>{{ __('academy.labs.target_url_label') }}</strong>
+                <code id="active-target-url" class="vla-mono" style="user-select:all">{{ $absoluteInstanceUrl }}</code>
+            </div>
         @endif
     </div>
 
@@ -117,6 +123,26 @@
     </div>
 </form>
 @endauth
+
+@if (!empty($hasAuthWordlists))
+    <div class="component-solution expandable-container" id="auth-wordlist-drawer" style="margin-top:12px">
+        <details>
+            <summary><h4><span class="icon-erlenmeyer"></span> {{ __('academy.labs.wordlist_drawer_title') }}</h4></summary>
+            <div class="content">
+                <div class="vla-grid vla-grid--2" style="gap:16px">
+                    <div>
+                        <strong style="display:block;margin-bottom:6px">{{ __('academy.labs.candidate_usernames') }}</strong>
+                        <code class="code-scrollable" style="max-height:220px;overflow-y:auto;user-select:all">{{ $candidateUsernamesText }}</code>
+                    </div>
+                    <div>
+                        <strong style="display:block;margin-bottom:6px">{{ __('academy.labs.candidate_passwords') }}</strong>
+                        <code class="code-scrollable" style="max-height:220px;overflow-y:auto;user-select:all">{{ $candidatePasswordsText }}</code>
+                    </div>
+                </div>
+            </div>
+        </details>
+    </div>
+@endif
 
 @foreach ($otherSections as $s)
     <div class="component-solution expandable-container">

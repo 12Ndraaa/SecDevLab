@@ -40,8 +40,8 @@
             <a href="/cve" class="{{ request()->is('cve*') ? 'is-active' : '' }}">{{ __('academy.nav.cve') }}</a>
             <a href="/web-security/mystery-lab-challenge" class="{{ request()->is('web-security/mystery-lab-challenge*') ? 'is-active' : '' }}">{{ __('academy.nav.mystery') }}</a>
             <a href="/web-security/hall-of-fame" class="{{ request()->is('web-security/hall-of-fame', 'leaderboard') ? 'is-active' : '' }}">{{ __('academy.nav.leaderboard') }}</a>
-            <a href="/web-security/dashboard" class="{{ request()->is('web-security/dashboard') ? 'is-active' : '' }}">{{ __('academy.nav.dashboard') }}</a>
             @auth
+                <a href="/web-security/dashboard" class="{{ request()->is('web-security/dashboard') ? 'is-active' : '' }}">{{ __('academy.nav.dashboard') }}</a>
                 @if (Auth::user()->isOwner())
                     <a href="/owner" class="is-owner-link {{ request()->is('owner*') ? 'is-active' : '' }}">{{ __('academy.nav.owner_panel') }}</a>
                 @endif

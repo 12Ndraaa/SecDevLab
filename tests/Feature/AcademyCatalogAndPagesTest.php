@@ -6,6 +6,7 @@ use App\Models\BlogPost;
 use App\Models\Category;
 use App\Models\Lab;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\CveSeeder;
@@ -117,6 +118,13 @@ class AcademyCatalogAndPagesTest extends TestCase
         $expRes->assertOk();
         $this->assertSame(39, substr_count($expRes->getContent(), 'class="widgetcontainer-lab-link is-notsolved"'));
 
+        // SSR Filter by category dropdown
+        $this->assertStringContainsString('id="filter-category" name="category"', $html);
+        $jwtCount = Lab::where('category_id', 'jwt')->count();
+        $catRes = $this->get('/web-security/all-labs?category=jwt');
+        $catRes->assertOk();
+        $this->assertSame($jwtCount, substr_count($catRes->getContent(), 'class="widgetcontainer-lab-link is-notsolved"'));
+
         // SSR Filter by search keyword
         $searchRes = $this->get('/web-security/all-labs?search=Oracle');
         $searchRes->assertOk();
@@ -134,12 +142,39 @@ class AcademyCatalogAndPagesTest extends TestCase
         $this->assertStringContainsString('widget-container-lab-page-status', $detailHtml);
         $this->assertStringContainsString('ACCESS THE LAB', $detailHtml);
         $this->assertStringContainsString('Solution', $detailHtml);
+        $this->assertStringNotContainsString('Community solutions', $detailHtml);
+        $this->assertStringNotContainsString('Solusi komunitas', $detailHtml);
+        $this->assertStringNotContainsString('>CVE Encyclopedia<', $detailHtml);
         $this->assertStringContainsString('/cve/', $detailHtml);
         $this->assertStringNotContainsString("<div class=\"content\">\n      <div class=\"content\">", $detailHtml);
         $this->assertStringNotContainsString('<script', strtolower($detailHtml));
         if (str_contains($detailHtml, '<iframe')) {
             $this->assertStringContainsString('<iframe loading="lazy"', $detailHtml);
         }
+
+        // Guest navbar hides Dashboard link; authenticated navbar shows Dashboard link
+        $this->assertDoesNotMatchRegularExpression('#<nav class="vla-nav"[\s\S]*?href="/web-security/dashboard"[\s\S]*?</nav>#i', $detailHtml);
+
+        $learner = User::where('email', 'user@secdevlab.local')->firstOrFail();
+        $this->actingAs($learner);
+
+        // Lab with provided wiener:peter credentials + active session displays Test Account chip & full Target URL
+        $wienerLab = Lab::where('href', '/web-security/jwt/lab-jwt-authentication-bypass-via-unverified-signature')->firstOrFail();
+        $this->get("/academy/labs/launch/{$wienerLab->id}")->assertRedirect();
+        $wienerDetail = $this->get($wienerLab->href)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<nav class="vla-nav"[\s\S]*?href="/web-security/dashboard"[\s\S]*?</nav>#i', $wienerDetail);
+        $this->assertStringContainsString('id="provided-lab-creds"', $wienerDetail);
+        $this->assertStringContainsString('wiener:peter', $wienerDetail);
+        $this->assertStringContainsString('id="active-target-url"', $wienerDetail);
+        $this->assertStringNotContainsString('Community solutions', $wienerDetail);
+
+        // Authentication enumeration lab embeds quick-copy Candidate Usernames & Passwords drawer directly on the page
+        $authEnumLab = Lab::where('href', '/web-security/authentication/password-based/lab-username-enumeration-via-different-responses')->firstOrFail();
+        $authDetail = $this->get($authEnumLab->href)->assertOk()->getContent();
+        $this->assertStringContainsString('id="auth-wordlist-drawer"', $authDetail);
+        $this->assertStringContainsString('Candidate Usernames', $authDetail);
+        $this->assertStringContainsString('Candidate Passwords', $authDetail);
+        $this->assertStringContainsString('iloveyou', $authDetail);
 
         $oracleLab = Lab::where('href', 'like', '%lab-querying-database-version-oracle%')->firstOrFail();
         $oracleHtml = $this->get($oracleLab->href)->assertOk()->getContent();

@@ -42,6 +42,12 @@
 <form class="vla-filter-card" method="GET" action="/web-security/all-labs" role="search" aria-label="{{ __('academy.labs.filter_aria') }}">
     <div class="vla-filter-row">
         <input type="search" id="filter-search" name="search" value="{{ $search }}" aria-label="{{ __('academy.labs.search_aria') }}" placeholder="{{ __('academy.labs.search_placeholder') }}">
+        <select id="filter-category" name="category" aria-label="{{ __('academy.labs.category_aria') }}">
+            <option value="ALL" @selected(($categoryFilter ?? 'ALL') === 'ALL')>{{ __('academy.labs.all_categories') }} ({{ $allCategories->count() }})</option>
+            @foreach ($allCategories as $catOpt)
+                <option value="{{ $catOpt->id }}" @selected(($categoryFilter ?? 'ALL') === $catOpt->id)>{{ $catOpt->localizedTitle() }} ({{ $catOpt->labs->count() }})</option>
+            @endforeach
+        </select>
         <select id="filter-difficulty" name="difficulty" aria-label="{{ __('academy.labs.difficulty_aria') }}">
             <option value="ALL" @selected($difficulty === 'ALL')>{{ __('academy.labs.all_levels') }} ({{ $totalLabs }})</option>
             <option value="APPRENTICE" @selected($difficulty === 'APPRENTICE')>Apprentice ({{ $difficultyTotals['APPRENTICE'] ?? 0 }})</option>

@@ -558,6 +558,9 @@ class AcademyController extends Controller
         $localizedSections = $lab->localizedSections();
         foreach ($localizedSections as $idx => $sec) {
             $origTitle = (string) ($rawSections[$idx]['title'] ?? ($sec['title'] ?? ''));
+            if (preg_match('/community/i', $origTitle)) {
+                continue;
+            }
             $title = (string) ($sec['title'] ?? $origTitle);
             $bodyHtml = $this->normalizeSectionBody((string) ($sec['bodyHtml'] ?? ''));
             $displayTitle = $title;
@@ -567,7 +570,6 @@ class AcademyController extends Controller
                     preg_match('/^tip$/i', trim($origTitle)) === 1 => 'Tips',
                     preg_match('/^passwords$/i', trim($origTitle)) === 1 => 'Daftar Kata Sandi',
                     preg_match('/^solution$/i', trim($origTitle)) === 1 => 'Solusi',
-                    preg_match('/community/i', $origTitle) === 1 => 'Solusi komunitas',
                     default => $title,
                 };
             }
@@ -579,7 +581,7 @@ class AcademyController extends Controller
             } else {
                 $otherSections[] = [
                     'title' => $displayTitle,
-                    'iconClass' => preg_match('/community/i', $origTitle) ? 'icon-bulbs' : 'icon-bulb',
+                    'iconClass' => 'icon-bulb',
                     'normalizedBodyHtml' => $bodyHtml,
                 ];
             }
@@ -629,11 +631,40 @@ class AcademyController extends Controller
             ? LabSession::where('user_id', $user->id)->where('lab_id', strtolower($lab->id))->first()
             : null;
         $urlService = app(LabUrlService::class);
-        $instanceUrl = ($activeSession && ! empty($activeSession->instance_token) && ! $activeSession->isExpired())
+        $hasValidActiveSession = $activeSession && ! empty($activeSession->instance_token) && ! $activeSession->isExpired();
+        $instanceUrl = $hasValidActiveSession
             ? $urlService->launchRedirectTarget($activeSession)
+            : null;
+        $absoluteInstanceUrl = $hasValidActiveSession
+            ? $urlService->absoluteBaseUrl($activeSession, request())
             : null;
         $archetype = app(LabArchetypeResolver::class)->meta($lab);
         $nextLab = $lab->nextInCategory();
+
+        $enDescSource = (string) ($lab->description_html ?? '');
+        $providedCredentials = [];
+        foreach (['wiener:peter', 'carlos:montoya', 'administrator:admin'] as $credPair) {
+            if (stripos($enDescSource, $credPair) !== false) {
+                $providedCredentials[] = $credPair;
+            }
+        }
+
+        $hasAuthWordlists = stripos($enDescSource, 'auth-lab-usernames') !== false
+            || stripos($enDescSource, 'auth-lab-passwords') !== false;
+        $candidateUsernamesText = '';
+        $candidatePasswordsText = '';
+        if ($hasAuthWordlists) {
+            $uFile = resource_path('views/pages/web-security__authentication__auth-lab-usernames.blade.php');
+            if (is_file($uFile) && preg_match('/<code class="code-scrollable">([\s\S]*?)<\/code>/i', (string) file_get_contents($uFile), $um)) {
+                $candidateUsernamesText = trim($um[1]);
+            }
+            $pFile = resource_path('views/pages/web-security__authentication__auth-lab-passwords.blade.php');
+            if (is_file($pFile) && preg_match('/<code class="code-scrollable">([\s\S]*?)<\/code>/i', (string) file_get_contents($pFile), $pm)) {
+                $candidatePasswordsText = trim($pm[1]);
+            } else {
+                $candidatePasswordsText = implode("\n", LabSession::CANDIDATE_PASSWORDS);
+            }
+        }
 
         return view('lab-detail', [
             'lab' => $lab,
@@ -641,6 +672,11 @@ class AcademyController extends Controller
             'isSolved' => $isSolved,
             'activeSession' => $activeSession,
             'instanceUrl' => $instanceUrl,
+            'absoluteInstanceUrl' => $absoluteInstanceUrl,
+            'providedCredentials' => $providedCredentials,
+            'hasAuthWordlists' => $hasAuthWordlists,
+            'candidateUsernamesText' => $candidateUsernamesText,
+            'candidatePasswordsText' => $candidatePasswordsText,
             'archetype' => $archetype,
             'nextLab' => $nextLab,
             'cleanDescriptionHtml' => $cleanDescriptionHtml,
