@@ -2552,6 +2552,10 @@ footer.vla-footer .vla-footer__links a:hover {
     transition: transform 0.16s ease !important;
   }
 
+  .wrapper-large .container-academy > .nav-lhs #nav-main-id {
+    display: none !important;
+  }
+
   .wrapper-large .container-academy > .nav-lhs #nav-main-id:checked + label.nav-label .icon-arrow-head-down {
     background: var(--vla-accent-soft) !important;
     border-color: var(--vla-accent-border) !important;
