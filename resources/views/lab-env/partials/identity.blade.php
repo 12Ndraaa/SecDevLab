@@ -7,14 +7,14 @@
             </svg>
         </span>
         <div>
-            <span class="lw-pill lw-pill--info">{{ __('academy.archetypes.identity.short') }} // {{ strtoupper($lab->category_id) }}</span>
+            <span class="lw-pill lw-pill--info">{{ __('academy.archetypes.identity.short') }} // {{ $categoryTag }}</span>
             <h2 style="margin:4px 0 0;color:var(--lw-heading);font-size:1.18rem">
                 @if ($activeView === 'jwt-workbench')
                     {{ __('academy.workbench.iam_title_jwt') }}
                 @elseif ($activeView === 'oauth-workbench')
                     {{ __('academy.workbench.iam_title_oauth') }}
                 @elseif ($lab->category_id === 'cross-site-request-forgery-csrf')
-                    {{ __('academy.workbench.iam_title_csrf') }}
+                    {{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'iam_title_csrf')) }}
                 @else
                     {{ __('academy.workbench.iam_title_default') }}
                 @endif
@@ -26,7 +26,30 @@
 
 <div class="lw-identity-grid">
     <div class="lw-card">
-        @if (!empty($inspectedAccount))
+        @if ($mfaPending)
+            <form method="POST" action="{{ $basePath }}/login2" class="lw-form">
+                <h3 style="margin-bottom:4px">{{ __('academy.workbench.mfa_title') }}</h3>
+                <p class="lw-muted" style="margin-top:0">{{ __('academy.workbench.mfa_sub') }}</p>
+                <label for="mfa-code">{{ __('academy.workbench.mfa_label') }}</label>
+                <input type="text" id="mfa-code" name="mfa-code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" class="lw-mono" required>
+                <div style="margin-top:12px">
+                    <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.mfa_btn') }}</button>
+                </div>
+            </form>
+        @elseif (!empty($params['temp-forgot-password-token']) && $currentUser === '')
+            <form method="POST" action="{{ $basePath }}/forgot-password" class="lw-form">
+                <h3 style="margin-bottom:4px">{{ __('academy.workbench.reset_password_title') }}</h3>
+                <input type="hidden" name="temp-forgot-password-token" value="{{ $params['temp-forgot-password-token'] }}">
+                <input type="hidden" name="username" value="wiener">
+                <label for="new-password-1">{{ __('academy.workbench.new_password_label') }}</label>
+                <input type="password" id="new-password-1" name="new-password-1" autocomplete="new-password" required>
+                <label for="new-password-2">{{ __('academy.workbench.new_password_confirm_label') }}</label>
+                <input type="password" id="new-password-2" name="new-password-2" autocomplete="new-password" required>
+                <div style="margin-top:12px">
+                    <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.reset_password_title') }}</button>
+                </div>
+            </form>
+        @elseif (!empty($inspectedAccount))
             <div id="account-details" style="padding:14px;border-radius:10px;background:var(--lw-surface-2);border:1px solid var(--lw-border);margin-bottom:16px">
                 <p style="margin:0 0 6px">{{ __('academy.workbench.username_is') }} <strong>{{ $inspectedAccount['username'] }}</strong></p>
                 <p style="margin:0">{{ __('academy.workbench.api_key_is') }} <code>{{ $inspectedAccount['apiKey'] }}</code></p>
@@ -59,7 +82,7 @@
             </form>
         @endif
 
-        @if (!empty($profile['hasChangeEmail']) || $currentUser !== '')
+        @if (!$mfaPending && (!empty($profile['hasChangeEmail']) || $currentUser !== ''))
             <hr style="border:none;border-top:1px solid var(--lw-border);margin:18px 0">
             <form class="lw-form" method="POST" action="{{ $basePath }}/my-account/change-email">
                 <h4 style="margin:0 0 4px">{{ __('academy.workbench.update_email_title') }}</h4>

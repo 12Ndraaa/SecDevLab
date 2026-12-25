@@ -2,7 +2,7 @@
     <div class="lw-diag-strip">
         <div>
             <span class="lw-pill lw-pill--cyan">{{ __('academy.workbench.diag_fs_pill') }}</span>
-            <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.diag_fs_title') }}</h2>
+            <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'diag_fs_title')) }}</h2>
             <p class="lw-muted" style="margin:0">{!! __('academy.workbench.diag_fs_sub_html', ['path' => e($basePath)]) !!}</p>
         </div>
         <span class="lw-token-chip">GET /image?filename=</span>
@@ -34,7 +34,7 @@
 @else
     <div class="lw-diag-strip">
         <div>
-            <span class="lw-pill lw-pill--cyan">{{ __('academy.archetypes.diagnostic.short') }} // {{ strtoupper($lab->category_id) }}</span>
+            <span class="lw-pill lw-pill--cyan">{{ __('academy.archetypes.diagnostic.short') }} // {{ $categoryTag }}</span>
             <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.diag_stock_title') }}</h2>
             <p class="lw-muted" style="margin:0">{!! __('academy.workbench.diag_stock_sub_html', ['path' => e($basePath)]) !!}</p>
         </div>

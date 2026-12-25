@@ -367,7 +367,7 @@ class LabEnvironmentController extends Controller
                     } elseif ($lab->category_id === 'oauth-authentication' && preg_match('/(oauth|redirect_uri|postMessage|iframe|access_token)/i', $respBody)) {
                         $logs[] = now()->format('Y-m-d H:i:s').' UTC - GET /log?access_token=adm_oauth_'.substr($session->instance_token, 0, 10).'&apikey='.$session->secret('carlos_api_key').' HTTP/1.1 200';
                         $session->exfiltrated = true;
-                    } elseif ($lab->category_id === 'web-cache-deception' && preg_match('/my-account/i', $respBody)) {
+                    } elseif ($lab->category_id === 'web-cache-deception' && $this->triggerService->isCacheDeceptionPath($respBody)) {
                         $state['wcdCached'] = true;
                         $logs[] = now()->format('Y-m-d H:i:s').' UTC - Victim carlos visited cached path (carlos apiKey: '.$session->secret('carlos_api_key').')';
                         $session->exfiltrated = true;
@@ -842,6 +842,9 @@ class LabEnvironmentController extends Controller
                     ."root:x:0:0:root:/root:/bin/bash\n"
                     ."carlos:x:1001:1001::/home/carlos:/bin/bash\n"
                     .'AWS SecretAccessKey: '.$session->secret('aws_secret');
+                if ($lab->category_id === 'server-side-request-forgery-ssrf') {
+                    $stockOutput .= "\nDelete user: /admin/delete?username=carlos";
+                }
             } else {
                 $stockOutput = __('academy.workbench.stock_units_at', ['count' => 64, 'store' => $storeIdParam]);
             }
@@ -919,7 +922,12 @@ class LabEnvironmentController extends Controller
         if ($activeView === 'cart' && $isPost) {
             $cartMessage = ($triggers['autoSolved'] || $triggers['cartExploitTriggered'] || ! empty($triggers['flagCaptured']))
                 ? __('academy.workbench.cart_success')
-                : __('academy.workbench.cart_insufficient');
+                : match ($triggers['couponStatus']) {
+                    'applied' => __('academy.workbench.coupon_applied'),
+                    'already' => __('academy.workbench.coupon_already'),
+                    'invalid' => __('academy.workbench.coupon_invalid'),
+                    default => __('academy.workbench.cart_insufficient'),
+                };
         }
 
         $loginError = '';
@@ -1011,6 +1019,8 @@ class LabEnvironmentController extends Controller
             'exploitFeedback' => $exploitFeedback,
             'exploitError' => $exploitError,
             'cartMessage' => $cartMessage,
+            'labCoupons' => $this->triggerService->labCoupons($lab),
+            'mfaPending' => $currentUser === 'carlos' && ! $flagCaptured && $this->triggerService->isTwoFactorLab($lab),
             'loginError' => $loginError,
             'submitSolutionError' => $submitSolutionError,
             'workbenchOutput' => $workbenchOutput,
@@ -1135,7 +1145,9 @@ class LabEnvironmentController extends Controller
         } elseif ($cid === 'web-cache-poisoning' || $cid === 'http-host-header-attacks') {
             $fwdHost = trim((string) ($params['probeHost'] ?? ($requestHeaders['X-Forwarded-Host'] ?? ($requestHeaders['X-Host'] ?? ''))));
             if ($fwdHost !== '') {
-                $out['headers']['X-Cache'] = __('academy.workbench.out_cache_poisoned');
+                if ($triggers['hostPoisoned']) {
+                    $out['headers']['X-Cache'] = __('academy.workbench.out_cache_poisoned');
+                }
                 $out['headers']['X-Forwarded-Host'] = $fwdHost;
                 $out['headline'] = __('academy.workbench.out_host_headline', ['host' => $fwdHost]);
                 $out['body'] = "<script src=\"https://{$fwdHost}/resources/js/tracking.js\"></script>";
@@ -1144,7 +1156,7 @@ class LabEnvironmentController extends Controller
             $probePath = trim((string) ($params['probePath'] ?? ''));
             $wcdCached = ! empty($session->exploit_state['wcdCached']);
             if ($probePath !== '' || $wcdCached) {
-                $cached = $wcdCached || (bool) preg_match('/(\.(?:js|css|jpg|png|ico|svg|webp)$|[;?%#]|\.\.(?:\/|%2f)|\/my-account[\/a-z0-9_-]+)/i', $probePath);
+                $cached = $wcdCached || $this->triggerService->isCacheDeceptionPath($probePath);
                 $exposeCarlos = $wcdCached || ($cached && ! empty($lab->profile['requiresSubmitAfterExfil']));
                 $out['headers']['X-Cache'] = $cached ? __('academy.workbench.out_cache_static_hit') : 'MISS';
                 $out['headline'] = __('academy.workbench.out_wcd_headline', ['path' => $probePath ?: '/my-account/wcd.js']);
@@ -1409,6 +1421,11 @@ class LabEnvironmentController extends Controller
             }
         }
 
+        // The official SSRF walkthroughs name this parameter stockApi; the lab form calls it storeId.
+        if (isset($params['stockApi']) && ! isset($params['storeId'])) {
+            $params['storeId'] = $params['stockApi'];
+        }
+
         return $params;
     }
 
@@ -1439,6 +1456,12 @@ class LabEnvironmentController extends Controller
             if (is_string($val) && trim($val) !== '') {
                 $out[$name] = trim($val);
             }
+        }
+
+        // The hosting proxy adds X-Forwarded-Host to every request; our own host there is not an attack.
+        $ownHosts = [strtolower($out['Host'] ?? ''), strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST))];
+        if (in_array(strtolower($out['X-Forwarded-Host'] ?? ''), $ownHosts, true)) {
+            unset($out['X-Forwarded-Host']);
         }
 
         return $out;

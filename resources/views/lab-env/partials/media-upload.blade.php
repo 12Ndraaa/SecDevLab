@@ -1,6 +1,6 @@
 <div class="lw-store-hero">
     <div>
-        <span class="lw-pill lw-pill--emerald">{{ __('academy.workbench.media_pill') }}</span>
+        <span class="lw-pill lw-pill--emerald">{{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'media_pill')) }}</span>
         <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.media_title') }}</h2>
         <p class="lw-muted" style="margin:0">{!! __('academy.workbench.media_sub_html', ['path' => e($basePath)]) !!}</p>
     </div>

@@ -14,10 +14,12 @@
     $brandName = config('app.name') ?: 'SecDevLab';
     $localizedLabTitle = $lab->localizedTitle($activeLabLocale);
     $localizedCategoryTitle = $lab->category?->localizedTitle($activeLabLocale);
+    $hideSpoilers = $isMystery && !$revealMystery && !$autoSolved;
+    $categoryTag = $hideSpoilers ? '???' : strtoupper($lab->category_id);
 @endphp
 <div id="academyLabHeader"
      class="sdl-command-header"
-     data-lab-id="{{ strtolower($lab->id) }}"
+     @unless ($hideSpoilers) data-lab-id="{{ strtolower($lab->id) }}" @endunless
      data-archetype="{{ $archetype }}"
      data-instance-token="{{ $session->instance_token }}"
      data-auto-solved="{{ $autoSolved ? 'true' : 'false' }}">
@@ -56,7 +58,9 @@
             </div>
 
             <div class="sdl-action-group sdl-command-bar__pills">
-                <span class="lw-pill lw-pill--{{ $archetypeMeta['tone'] }} lw-hide-mobile">{{ $archetypeMeta['short'] }}</span>
+                @unless ($hideSpoilers)
+                    <span class="lw-pill lw-pill--{{ $archetypeMeta['tone'] }} lw-hide-mobile">{{ $archetypeMeta['short'] }}</span>
+                @endunless
                 @if ($lab->category && (!$isMystery || $revealMystery || $autoSolved))
                     <a class="lw-pill lw-hide-mobile" href="{{ $lab->category->topic_route }}">{{ $localizedCategoryTitle }}</a>
                 @endif
@@ -181,7 +185,7 @@
             @if (!empty($profile['hasAdminPanel']) && ($session->isAdminUnlocked() || str_contains($cookieHeader, 'Admin=true')))
                 <a href="{{ $basePath }}/{{ $adminRouteSegment }}" class="{{ ! $onLanding && $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
             @endif
-            @if (!empty($profile['hasMyAccount']))
+            @if (!empty($profile['hasMyAccount']) || str_contains($lab->href, 'version-control-history'))
                 <a href="{{ $basePath }}/my-account" class="{{ ! $onLanding && in_array($activeView, ['my-account', 'login', 'account', 'media-portal'], true) ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_account') }}</a>
             @endif
             @if (!empty($profile['hasCart']))
@@ -194,7 +198,7 @@
             @endif
         </div>
         <div class="lw-muted lw-mono" style="font-size:0.78rem">
-            {{ $archetypeMeta['prompt'] }}
+            {{ $hideSpoilers ? '' : $archetypeMeta['prompt'] }}
         </div>
     </nav>
 

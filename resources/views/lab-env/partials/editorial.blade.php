@@ -76,16 +76,16 @@
 @else
     <div class="lw-editorial-masthead">
         <div>
-            <span class="lw-pill lw-pill--orange">{{ __('academy.workbench.editorial_journal', ['category' => strtoupper($lab->category_id)]) }}</span>
+            <span class="lw-pill lw-pill--orange">{{ __('academy.workbench.editorial_journal', ['category' => $categoryTag]) }}</span>
             <h2 style="margin:8px 0 4px;font-size:1.55rem;color:var(--lw-heading)">
                 @if ($activeView === 'dom-workbench')
-                    {{ __('academy.workbench.ed_dom_title') }}
+                    {{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'ed_dom_title')) }}
                 @elseif ($activeView === 'clickjacking-workbench')
-                    {{ __('academy.workbench.ed_clickjacking_title') }}
+                    {{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'ed_clickjacking_title')) }}
                 @elseif ($activeView === 'ssti-workbench')
-                    {{ __('academy.workbench.ed_ssti_title') }}
+                    {{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'ed_ssti_title')) }}
                 @elseif ($activeView === 'prototype-workbench')
-                    {{ __('academy.workbench.ed_proto_title') }}
+                    {{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'ed_proto_title')) }}
                 @else
                     {{ __('academy.workbench.ed_default_title') }}
                 @endif
@@ -120,7 +120,7 @@ Framing Status         : {{ __('academy.workbench.framing_status_vulnerable') }}
     @elseif ($activeView === 'prototype-workbench')
         <div class="lw-grid lw-grid--split" style="margin-bottom:18px">
             <div class="lw-card">
-                <h3>{{ __('academy.workbench.proto_tester_title') }}</h3>
+                <h3>{{ __('academy.workbench.'.($hideSpoilers ? 'mystery_title' : 'proto_tester_title')) }}</h3>
                 <form method="POST" action="{{ $basePath }}/" class="lw-form">
                     <label for="proto-payload-input">{!! __('academy.workbench.proto_payload_html') !!}</label>
                     <textarea id="proto-payload-input" name="protoPayload" rows="4" class="lw-mono" placeholder='{"__proto__":{"isAdmin":true}}  OR  ?__proto__[transport_url]=data:,alert(1)//'>{{ $params['protoPayload'] ?? '' }}</textarea>

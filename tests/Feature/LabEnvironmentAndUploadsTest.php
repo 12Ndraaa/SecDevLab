@@ -104,6 +104,10 @@ class LabEnvironmentAndUploadsTest extends TestCase
         $this->assertStringContainsString('notification-labsolved-hidden', $normalCart);
         $this->assertStringContainsString('Not enough store credit', $normalCart);
 
+        foreach (['SIGNUP30', 'NEWCUST5'] as $code) {
+            $this->post($logic['url'].'/cart', ['price' => '1337', 'quantity' => '1', 'coupon' => $code])->assertOk();
+        }
+        $this->assertFalse($logic['session']->fresh()->isFlagCaptured());
         $couponCart = $this->post($logic['url'].'/cart', [
             'price' => '1337',
             'quantity' => '1',

@@ -4,9 +4,20 @@ namespace App\Services;
 
 use App\Models\Lab;
 use App\Models\LabSession;
+use Illuminate\Support\Facades\Cache;
 
 class LabTriggerService
 {
+    /** Coupon codes each lab really hands out, by lab slug. */
+    private const LAB_COUPONS = [
+        'lab-logic-flaws-flawed-enforcement-of-business-rules' => ['NEWCUST5', 'SIGNUP30'],
+        'lab-logic-flaws-infinite-money' => ['SIGNUP30'],
+        'lab-race-conditions-limit-overrun' => ['PROMO20'],
+    ];
+
+    /** An account path that the cache takes for a static file: static extension or encoded traversal. */
+    private const CACHE_DECEPTION_PATTERN = '~/my-account[/;?%#][^\s"\'<>]*(?:\.(?:js|css|jpg|png|ico|svg|webp|woff2?)\b|%2e%2e|\.\.%2f|\.\./)|\.\.(?:/|%2f)my-account~i';
+
     private const GENERIC_IGNORED_TOKENS = [
         'wiener:peter',
         'your-lab-id',
@@ -156,6 +167,8 @@ class LabTriggerService
         $priceParam = $params['price'] ?? '';
         $quantityParam = $params['quantity'] ?? '';
 
+        $httpMethod = strtoupper((string) ($requestHeaders['X-Http-Method'] ?? 'GET'));
+
         $solutionTokens = is_array($profile['solutionPayloads'] ?? null) ? $profile['solutionPayloads'] : [];
 
         // On exploit-server, do not evaluate benign STORE / ACCESS_LOG requests or empty payloads
@@ -228,27 +241,40 @@ class LabTriggerService
         $rawCors = (bool) preg_match('/(XMLHttpRequest|fetch\(|withCredentials|Access-Control-Allow-Origin|Origin:\s*null|Origin:\s*https?:\/\/)/i', $responseBodyParam.' '.$headerSignals.' '.($params['probeOrigin'] ?? ''));
         $rawProto = (bool) preg_match('/(__proto__|constructor\.prototype|constructor\[|\[\s*"__proto__"\s*\])/i', $allParamsText);
         $probeHostParam = trim((string) ($params['probeHost'] ?? ''));
-        $probeCbParam = trim((string) ($params['cb'] ?? ''));
-        $rawCachePoison = $probeHostParam !== ''
-            || ($cid === 'web-cache-poisoning' && $probeCbParam !== '')
-            || (bool) preg_match('/(X-Forwarded-Host|X-Host|X-Forwarded-Scheme|X-Original-URL|X-Rewrite-URL|\bcb=)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$allParamsText);
-        $rawHostHeader = $probeHostParam !== ''
-            || (bool) preg_match('/(X-Forwarded-Host|X-Host|Host:\s*[^\s]+|arbitraryport|exploit-server)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$probeHostParam.' '.$allParamsText);
+        $foreignProbeHost = $this->isForeignHost($probeHostParam);
+        $rawCachePoison = $foreignProbeHost
+            || (bool) preg_match('/(X-Forwarded-Host|X-Host|X-Forwarded-Scheme|X-Original-URL|X-Rewrite-URL)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$allParamsText);
+        $rawHostHeader = ! empty($profile['hasAdminPanel'])
+            ? $this->hasLocalHostHeader($requestHeaders, $probeHostParam, $session)
+            : $foreignProbeHost || (bool) preg_match('/(X-Forwarded-Host|X-Host|Host:\s*[^\s]+|arbitraryport|exploit-server)/i', $responseHeadParam.' '.$responseBodyParam.' '.$headerSignals.' '.$allParamsText);
         $rawSmuggling = (bool) preg_match('/(Transfer-Encoding\s*:|Content-Length\s*:|chunked|0\r\n\r\n|SMUGGLED|CL\.TE|TE\.CL|(?:GET|POST|GPOST)\s+\/\S*\s+HTTP\/1\.[01])/i', $headerSignals.' '.$allParamsText);
         $rawGraphql = (bool) preg_match('/(__schema|__type|introspection|postPassword|getBlogPost|mutation\b[\s\S]*?(delete|login|change|update)|getUser\b[\s\S]*?(carlos|password|admin|id))/i', $allParamsText);
         $rawJwt = $this->detectJwtExploit($allParamsText);
         $rawOauth = $this->detectOauthExploit($params, $allParamsText);
         $rawDeser = (bool) preg_match('/(O:\d+:|a:\d+:\{|phar:\/\/|rO0AB|BAh[A-Za-z0-9+\/=]{6,}|Gem::|Marshal\.|morale\.txt|java\.lang\.Runtime|__destruct|__wakeup|unserialize)/i', $allParamsText);
-        $rawInfoDisc = (bool) preg_match('/(\bphpinfo\b|\/cgi-bin|\.git\b|\/backup\b|\/debug\b|\bdebug=|TRACE\s+\/|\/actuator\b|\.env\b|SECRET_KEY|X-Custom-IP-Authorization)/i', $subRoute.' '.$allParamsText)
-            || ($cid === 'information-disclosure' && $productIdParam !== '' && ! ctype_digit((string) $productIdParam));
-        $rawCacheDecep = (bool) preg_match('/(\/my-account(?:[\/;?%#].*\.(?:js|css|jpg|png|ico|svg|webp|woff2?)|\/[a-z0-9_-]+|[a-z0-9_-]+|[;?%#]|%2f|%23|%3f|\.\.%2f)|\.\.(?:\/|%2f)my-account)/i', $allParamsText);
+        $labSlug = basename($lab->href);
+        $infoDiscText = $subRoute.' '.$allParamsText;
+        $rawInfoDisc = match ($labSlug) {
+            'lab-infoleak-in-error-messages' => $productIdParam !== '' && ! ctype_digit((string) $productIdParam),
+            'lab-infoleak-on-debug-page' => (bool) preg_match('/\bphpinfo\b|cgi-bin|\bdebug\b/i', $infoDiscText),
+            'lab-infoleak-via-backup-files' => (bool) preg_match('/\bbackup\b/i', $infoDiscText),
+            'lab-infoleak-in-version-control-history' => false, // solved by the admin login below
+            'lab-infoleak-authentication-bypass' => ($requestHeaders['X-Custom-IP-Authorization'] ?? ($params['X-Custom-IP-Authorization'] ?? '')) === '127.0.0.1',
+            default => (bool) preg_match('/(\bphpinfo\b|\/cgi-bin|\.git\b|\/backup\b|\/debug\b|\bdebug=|TRACE\s+\/|\/actuator\b|\.env\b|SECRET_KEY|X-Custom-IP-Authorization)/i', $infoDiscText),
+        };
+        $rawCacheDecep = $this->isCacheDeceptionPath($allParamsText);
         $rawApiExploit = (bool) preg_match('/(chosen_discount|\/api\/user\/carlos|\/api\/admin|PATCH\s+|OPTIONS\s+|DELETE\s+|roleid|isAdmin|price\s*=|\.\.%2f|reset_token|administrator%23|administrator%26|&field=)/i', $allParamsText);
+        $coupon = $this->applyCoupon($labSlug, $couponParam, $session);
         $rawCartExploit = ($subRoute === 'cart' || ($params['view'] ?? '') === 'cart') && (
-            in_array($couponParam, ['SIGNUP30', 'NEWCUST5', 'PROMO20'], true)
+            $coupon['exploited']
             || ($priceParam !== '' && is_numeric($priceParam) && (float) $priceParam < 100.0)
-            || ($quantityParam !== '' && is_numeric($quantityParam) && ((int) $quantityParam < 0 || (int) $quantityParam > 10))
+            || ($quantityParam !== '' && is_numeric($quantityParam) && ((int) $quantityParam < 0 || ($labSlug === 'lab-logic-flaws-low-level' && (int) $quantityParam >= 99)))
             || (($params['order-confirmation'] ?? '') === 'true')
-            || (($params['subAction'] ?? '') === 'checkout')
+            || ($labSlug === 'lab-race-conditions-multi-endpoint' && $httpMethod === 'POST' && (
+                ($params['subAction'] ?? '') === 'checkout'
+                    ? $this->raced($session, 'checkout', 'cart')
+                    : $this->raced($session, 'cart', 'checkout')
+            ))
         );
 
         $adminPanelAllowed = $this->labSupportsAdminPanel($lab);
@@ -263,10 +289,14 @@ class LabTriggerService
             || $viaOriginalUrlAdmin;
 
         $userLower = strtolower($userParam);
-        $auth2faBypass = $cid === 'authentication' && (
-            ($subRoute === 'login2' && ($params['mfa-code'] ?? '') !== '')
-            || (stripos($cleanCookieHeader, 'verify=carlos') !== false && in_array($subRoute, ['my-account', 'login2'], true))
-        );
+        $is2faLab = $this->isTwoFactorLab($lab);
+        $passwordStepDoneAsCarlos = $session->logged_in_user === 'carlos';
+        // shortcut: any 4-digit code passes, so the brute force needs no 10,000 requests; check a per-session code to make it strict
+        $auth2faBypass = $is2faLab
+            && $subRoute === 'login2'
+            && (bool) preg_match('/^\d{4}$/', (string) ($params['mfa-code'] ?? ''))
+            && (stripos($cleanCookieHeader, 'verify=carlos') !== false || ($labSlug === 'lab-2fa-bypass-using-a-brute-force-attack' && $passwordStepDoneAsCarlos));
+        $auth2faSkipped = $labSlug === 'lab-2fa-simple-bypass' && $subRoute === 'my-account' && $passwordStepDoneAsCarlos;
         $authStayLoggedIn = $this->isValidStayLoggedIn($cleanCookieHeader, $carlosPassword, $adminPassword, $session);
         $authPasswordResetChange = ($subRoute === 'my-account' && ($params['subAction'] ?? '') === 'change-password')
             && in_array($userLower, ['carlos', 'administrator'], true)
@@ -274,8 +304,6 @@ class LabTriggerService
                 ($userLower === 'carlos' && (($params['current-password'] ?? '') === $carlosPassword || ($params['new-password-1'] ?? '') !== ($params['new-password-2'] ?? '')))
                 || ($userLower === 'administrator' && ($params['new-password-1'] ?? '') !== '')
             );
-
-        $is2faBrokenLogicLab = $cid === 'authentication' && str_contains($lab->href, '2fa');
 
         $validAdminLogin = (
             ($subRoute === 'login' || $subRoute === 'my-account' || $userParam !== '') && (
@@ -289,11 +317,12 @@ class LabTriggerService
         $validCarlosLogin = (
             $userLower === 'carlos' && (
                 $passParam === $carlosPassword
-                || ($is2faBrokenLogicLab && $passParam === 'montoya')
+                || ($is2faLab && $passParam === 'montoya')
                 || ($allowSqliLoginBypass && (bool) preg_match("/'|--/", $userParam))
                 || ($cid === 'nosql-injection' && $rawNosql)
             )
-        ) || (($params['temp-forgot-password-token'] ?? '') === $forgotToken && ($userLower === 'carlos' || $userLower === ''))
+        ) || (($params['temp-forgot-password-token'] ?? '') === $forgotToken && $userLower === 'carlos')
+          || ($labSlug === 'lab-password-reset-broken-logic' && isset($params['temp-forgot-password-token']) && $userLower === 'carlos')
           || $auth2faBypass
           || $authStayLoggedIn === 'carlos'
           || ($cid === 'authentication' && $authPasswordResetChange && $userLower === 'carlos');
@@ -304,7 +333,6 @@ class LabTriggerService
         $accessControlIdorExfil = $cid === 'access-control-vulnerabilities'
             && ($idorIdLower === 'carlos' || ($idorIdLower !== '' && $idorIdLower !== 'wiener' && $idorIdLower !== 'administrator' && ! empty($profile['requiresSubmitAfterExfil'])));
 
-        $httpMethod = strtoupper((string) ($requestHeaders['X-Http-Method'] ?? 'GET'));
         $refererHeader = (string) ($requestHeaders['Referer'] ?? '');
         $roleIdEscalated = ($params['roleid'] ?? '') === '2'
             || (bool) preg_match('/("roleid"\s*:\s*2|\broleid=2\b)/i', $rawBody.' '.$allParamsText);
@@ -370,8 +398,14 @@ class LabTriggerService
         $uploadWebshellTriggered = $isUploadLab && ($subRoute === 'my-account' || $filenameParam !== '') &&
             (bool) preg_match('/\.(php|jsp|asp|aspx|shtml|py|pl|cgi|svg)(\b|%00|\.)/i', $filenameParam.' '.$rawBody);
 
-        $emailUpdateTriggered = ($actionParam === 'change-email' && str_contains($emailParam, '@') && $emailParam !== 'wiener@normal-user.net')
-            || ($cid === 'cross-site-request-forgery-csrf' && $exploitDelivering && (bool) preg_match('/change-email|<form[\s\S]*?email/i', $responseBodyParam));
+        $emailChanged = $actionParam === 'change-email' && str_contains($emailParam, '@') && $emailParam !== 'wiener@normal-user.net';
+        $emailUpdateTriggered = match ($cid) {
+            'cross-site-request-forgery-csrf' => $exploitDelivering && (bool) preg_match('/change-email|<form[\s\S]*?email/i', $responseBodyParam),
+            'business-logic-vulnerabilities' => $emailChanged && (bool) preg_match('/dontwannacry\.com|ginandjuice\.shop/i', $emailParam),
+            'race-conditions' => ($emailChanged && $this->raced($session, 'email', 'email'))
+                || ($labSlug === 'lab-race-conditions-exploiting-time-sensitive-vulnerabilities' && $subRoute === 'forgot-password' && $httpMethod === 'POST' && $this->raced($session, 'forgot', 'forgot')),
+            default => $emailChanged,
+        };
 
         $submitSolutionAllowed = ! empty($profile['hasSubmitSolution']) || ! empty($profile['requiresSubmitAfterExfil']);
         $submittedText = trim($answerParam.' '.$rawBody);
@@ -446,7 +480,7 @@ class LabTriggerService
             'server-side-template-injection' => $sstiTriggered || $matchesOfficialToken,
             'path-traversal' => $pathTravTriggered || $matchesOfficialToken,
             'file-upload-vulnerabilities' => $uploadWebshellTriggered || $matchesOfficialToken,
-            'authentication' => $validAdminLogin || $validCarlosLogin || $matchesOfficialToken,
+            'authentication' => $validAdminLogin || ($is2faLab ? $auth2faBypass || $auth2faSkipped : $validCarlosLogin) || $matchesOfficialToken,
             'oauth-authentication' => $validAdminLogin || $validCarlosLogin || $rawOauth || $adminDeleteCarlos || $matchesOfficialToken,
             'jwt' => $validAdminLogin || $validCarlosLogin || $rawJwt || $adminDeleteCarlos || $matchesOfficialToken,
             'access-control-vulnerabilities' => $adminDeleteCarlos
@@ -454,8 +488,8 @@ class LabTriggerService
                 || $accessControlIdorExfil
                 || (str_contains($lab->href, 'insecure-direct-object-references') && $validCarlosLogin)
                 || ($isCustomLab && $matchesOfficialToken),
-            'information-disclosure' => $rawInfoDisc || $adminDeleteCarlos || $matchesOfficialToken,
-            'web-cache-deception' => $rawCacheDecep || $matchesOfficialToken,
+            'information-disclosure' => $rawInfoDisc || $adminDeleteCarlos || $validAdminLogin || ($isCustomLab && $matchesOfficialToken),
+            'web-cache-deception' => $rawCacheDecep || ($isCustomLab && $matchesOfficialToken),
             'insecure-deserialization' => $rawDeser || $adminDeleteCarlos || $matchesOfficialToken,
             'business-logic-vulnerabilities' => $rawCartExploit || $adminDeleteCarlos || $validAdminLogin || $emailUpdateTriggered || $matchesOfficialToken,
             'race-conditions' => $rawCartExploit || $emailUpdateTriggered || $adminDeleteCarlos || $validCarlosLogin || $validAdminLogin || $matchesOfficialToken,
@@ -520,6 +554,8 @@ class LabTriggerService
             'emailUpdateTriggered' => $emailUpdateTriggered,
             'matchesOfficialToken' => $matchesOfficialToken,
             'cartExploitTriggered' => $rawCartExploit,
+            'couponStatus' => $coupon['status'],
+            'hostPoisoned' => $rawCachePoison || $rawHostHeader,
             'jwtExploitTriggered' => $rawJwt,
             'oauthExploitTriggered' => $rawOauth,
             'graphqlExploitTriggered' => $rawGraphql,
@@ -527,6 +563,68 @@ class LabTriggerService
             'httpExploitTriggered' => $rawCors || $rawCachePoison || $rawHostHeader || $rawSmuggling || $rawDeser || $rawInfoDisc || $rawCacheDecep,
             'exploitMissingPayload' => false,
         ]);
+    }
+
+    /** @return list<string> */
+    public function labCoupons(Lab $lab): array
+    {
+        return self::LAB_COUPONS[basename($lab->href)] ?? [];
+    }
+
+    public function isTwoFactorLab(Lab $lab): bool
+    {
+        return $lab->category_id === 'authentication' && str_contains($lab->href, '2fa');
+    }
+
+    public function isCacheDeceptionPath(string $text): bool
+    {
+        return (bool) preg_match(self::CACHE_DECEPTION_PATTERN, $text);
+    }
+
+    private function isForeignHost(string $host): bool
+    {
+        return $host !== '' && (str_contains($host, '.') || str_contains($host, ':') || strcasecmp($host, 'localhost') === 0);
+    }
+
+    /**
+     * True when $other happened within about two seconds of this request; atomic, so parallel requests see each other.
+     */
+    private function raced(LabSession $session, string $event, string $other): bool
+    {
+        $key = 'lab-race:'.$session->instance_token.':';
+        $first = Cache::add($key.$event, 1, 2);
+
+        return $event === $other ? ! $first : Cache::has($key.$other);
+    }
+
+    /**
+     * @return array{status: string, exploited: bool}
+     */
+    private function applyCoupon(string $labSlug, string $code, LabSession $session): array
+    {
+        if ($code === '') {
+            return ['status' => '', 'exploited' => false];
+        }
+        if (! in_array($code, self::LAB_COUPONS[$labSlug] ?? [], true)) {
+            return ['status' => 'invalid', 'exploited' => false];
+        }
+
+        $wb = is_array($session->workbench_state) ? $session->workbench_state : [];
+        $used = is_array($wb['_coupons'] ?? null) ? $wb['_coupons'] : [];
+        $exploited = match ($labSlug) {
+            'lab-race-conditions-limit-overrun' => $this->raced($session, 'coupon', 'coupon'),
+            // The check only compares with the previous code, so alternating codes gets past it.
+            'lab-logic-flaws-flawed-enforcement-of-business-rules' => in_array($code, $used, true) && end($used) !== $code,
+            default => in_array($code, $used, true),
+        };
+        $status = in_array($code, $used, true) && ! $exploited ? 'already' : 'applied';
+        if ($status === 'applied') {
+            $wb['_coupons'] = array_slice([...$used, $code], -10);
+            $session->workbench_state = $wb;
+            $session->save();
+        }
+
+        return ['status' => $status, 'exploited' => $exploited];
     }
 
     /**
@@ -628,6 +726,8 @@ class LabTriggerService
             'emailUpdateTriggered' => false,
             'matchesOfficialToken' => false,
             'cartExploitTriggered' => false,
+            'couponStatus' => '',
+            'hostPoisoned' => false,
             'jwtExploitTriggered' => false,
             'oauthExploitTriggered' => false,
             'graphqlExploitTriggered' => false,
@@ -1200,7 +1300,7 @@ class LabTriggerService
         }
 
         if (preg_match(
-            '/(<|>|\'|"|--|;|\||\$\(|\{\{|\$\{|\.\.\/|\.\.%|__proto__|constructor|union\s+|select\s+|delete\s+|update\s+|alert\(|confirm\(|prompt\(|print\(|document\.|fetch\(|xmlhttprequest|postmessage|phar:\/\/|o:\d+:|<!|%00|%0d%0a|\$ne|\$gt|\$where|x-forwarded-host|x-original-url|x-rewrite-url|x-host|temp-forgot-password-token|\/etc\/passwd|\/etc\/hostname|\/cgi-bin\/|phpinfo|jwks\.json|"alg"|"jwk"|"jku"|"kid"|signup30|newcust5|delete_account|delete_user|object\.prototype|json spaces|transport_url|dontwannacry|\/dev\/null|\/my-account\/abc|\/my-account\?abc\.js|\/my-accountabc|\/my-account§§abc|\/aaa\/\.\.%2fmy-account|onerror|onload|onfocus|onmouseover|onresize|onbegin)/i',
+            '/(<|>|\'|"|--|;|\||\$\(|\{\{|\$\{|\.\.\/|\.\.%|__proto__|constructor|union\s+|select\s+|delete\s+|update\s+|alert\(|confirm\(|prompt\(|print\(|document\.|fetch\(|xmlhttprequest|postmessage|phar:\/\/|o:\d+:|<!|%00|%0d%0a|\$ne|\$gt|\$where|x-forwarded-host|x-original-url|x-rewrite-url|x-host|\/etc\/passwd|\/etc\/hostname|\/cgi-bin\/|phpinfo|jwks\.json|"alg"|"jwk"|"jku"|"kid"|delete_account|delete_user|object\.prototype|json spaces|transport_url|dontwannacry|\/dev\/null|onerror|onload|onfocus|onmouseover|onresize|onbegin)/i',
             $tokLower
         )) {
             return true;

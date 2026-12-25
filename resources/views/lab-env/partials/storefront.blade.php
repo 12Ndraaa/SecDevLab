@@ -32,6 +32,9 @@
                 <input type="hidden" name="price" value="1337">
                 <label for="cart-qty">{{ __('academy.workbench.qty_label') }}</label>
                 <input type="number" id="cart-qty" name="quantity" value="1">
+                @if ($labCoupons !== [])
+                    <p class="lw-muted" style="margin:12px 0 0">{{ __('academy.workbench.coupon_offer') }} <code class="lw-mono">{{ implode(', ', $labCoupons) }}</code></p>
+                @endif
                 <label for="cart-coupon">{{ __('academy.workbench.coupon_label') }}</label>
                 <input type="text" id="cart-coupon" name="coupon" placeholder="{{ __('academy.workbench.coupon_placeholder') }}">
                 <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
@@ -50,13 +53,13 @@
             <div class="lw-receipt-row"><span>{{ __('academy.workbench.target_item') }}</span><strong class="lw-mono">$1337.00</strong></div>
             <div class="lw-receipt-row"><span>{{ __('academy.workbench.checkout_endpoint') }}</span><code class="lw-mono">POST {{ $basePath }}/cart</code></div>
             <div class="lw-receipt-row"><span>{{ __('academy.workbench.mutable_params') }}</span><code class="lw-mono">price, quantity, coupon</code></div>
-            <div class="lw-receipt-row"><span>{{ __('academy.workbench.category_context') }}</span><span class="lw-mono">{{ strtoupper($lab->category_id) }}</span></div>
+            <div class="lw-receipt-row"><span>{{ __('academy.workbench.category_context') }}</span><span class="lw-mono">{{ $categoryTag }}</span></div>
         </div>
     </div>
 @else
     <div class="lw-store-hero">
         <div>
-            <span class="lw-pill lw-pill--emerald">{{ __('academy.workbench.commerce_pill', ['category' => strtoupper($lab->category_id)]) }}</span>
+            <span class="lw-pill lw-pill--emerald">{{ __('academy.workbench.commerce_pill', ['category' => $categoryTag]) }}</span>
             <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.commerce_title') }}</h2>
             <p class="lw-muted" style="margin:0">{{ __('academy.workbench.commerce_sub') }}</p>
         </div>

@@ -1,6 +1,6 @@
 <div class="lw-diag-strip">
     <div>
-        <span class="lw-pill lw-pill--warning">{{ __('academy.workbench.http_pill', ['category' => strtoupper($lab->category_id)]) }}</span>
+        <span class="lw-pill lw-pill--warning">{{ __('academy.workbench.http_pill', ['category' => $categoryTag]) }}</span>
         <h2 style="margin:6px 0 2px;color:var(--lw-heading)">{{ __('academy.workbench.http_title') }}</h2>
         <p class="lw-muted" style="margin:0">{!! __('academy.workbench.http_sub_html', ['url' => e($baseUrl)]) !!}</p>
     </div>
@@ -12,7 +12,7 @@
 <div class="lw-grid lw-grid--balanced">
     <div class="lw-ide-pane">
         <div class="lw-ide-pane__bar">
-            <span>{{ __('academy.workbench.repeater_req_bar', ['category' => strtoupper($lab->category_id)]) }}</span>
+            <span>{{ __('academy.workbench.repeater_req_bar', ['category' => $categoryTag]) }}</span>
             <span>{{ __('academy.workbench.wire_probe') }}</span>
         </div>
         <div class="lw-ide-pane__body">
@@ -43,7 +43,7 @@
                 <h3 style="margin-bottom:8px">{{ __('academy.workbench.wcd_probe_title') }}</h3>
                 <form method="POST" action="{{ $basePath }}/_workbench/probe" class="lw-form">
                     <label for="probe-path">{{ __('academy.workbench.wcd_path_label') }}</label>
-                    <input type="text" id="probe-path" name="probePath" value="{{ $params['probePath'] ?? '/my-account/wcd.js' }}" class="lw-mono">
+                    <input type="text" id="probe-path" name="probePath" value="{{ $params['probePath'] ?? '/my-account' }}" class="lw-mono">
                     <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
                         <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.test_path_norm_btn') }}</button>
                         @if (!empty($profile['hasExploitServer']))
@@ -73,12 +73,10 @@
                 <h3 style="margin-bottom:8px">{{ __('academy.workbench.info_probe_title') }}</h3>
                 <form method="POST" action="{{ $basePath }}/_workbench/probe" class="lw-form">
                     <label for="probe-disc-path">{{ __('academy.workbench.info_path_label') }}</label>
-                    <input type="text" id="probe-disc-path" name="probePath" value="{{ $params['probePath'] ?? '/robots.txt' }}" placeholder="/robots.txt, /.git/HEAD, /backup, /phpinfo, /actuator" class="lw-mono">
+                    <input type="text" id="probe-disc-path" name="probePath" value="{{ $params['probePath'] ?? '/robots.txt' }}" placeholder="/robots.txt" class="lw-mono">
                     <div class="lw-repeater-presets">
                         <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.probe_endpoint_btn') }}</button>
                         <a class="lw-btn" href="{{ $basePath }}/robots.txt">/robots.txt</a>
-                        <a class="lw-btn" href="{{ $basePath }}/.git/HEAD">/.git/HEAD</a>
-                        <a class="lw-btn" href="{{ $basePath }}/backup">/backup</a>
                     </div>
                 </form>
             @else

