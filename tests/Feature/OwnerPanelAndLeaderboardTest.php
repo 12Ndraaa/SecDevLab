@@ -204,6 +204,6 @@ class OwnerPanelAndLeaderboardTest extends TestCase
             'email' => 'User@SecDevLab.Local',
             'password' => 'user12345',
             'returnurl' => '/\\evil.example',
-        ])->assertRedirect('/web-security/dashboard');
+        ])->assertRedirect('/onboarding');
     }
 }

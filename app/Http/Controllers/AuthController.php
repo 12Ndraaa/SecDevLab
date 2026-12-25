@@ -53,7 +53,7 @@ class AuthController extends Controller
                 ->each(static fn (LabSession $s) => $s->setUiLocale($sessionLocale, false));
         }
 
-        return redirect(LocalUrl::path($request->input('returnurl'), '/web-security/dashboard'));
+        return $this->redirectAfterLogin($request);
     }
 
     public function showRegister(Request $request): View|RedirectResponse
@@ -96,7 +96,7 @@ class AuthController extends Controller
             Cache::forever("secdevlab_user_locale:{$user->id}", $sessionLocale);
         }
 
-        return redirect(LocalUrl::path($request->input('returnurl'), '/web-security/dashboard'));
+        return $this->redirectAfterLogin($request);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -131,5 +131,15 @@ class AuthController extends Controller
             'solvedSessions' => $solvedSessions,
             'totalLabs' => Lab::count(),
         ]);
+    }
+
+    private function redirectAfterLogin(Request $request): RedirectResponse
+    {
+        $target = LocalUrl::path($request->input('returnurl'), '');
+        if (Auth::user()->needsOnboarding()) {
+            return redirect('/onboarding'.(in_array($target, ['', '/onboarding'], true) ? '' : '?returnurl='.urlencode($target)));
+        }
+
+        return redirect($target ?: '/web-security/dashboard');
     }
 }

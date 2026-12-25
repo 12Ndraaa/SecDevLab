@@ -174,7 +174,7 @@
     ];
 @endphp
 <div class="section-full-width">
-    <h2 class="heading-navy-1 margin-left-small margin-bottom-small margin-right-small">{{ $isId ? 'Semua jalur belajar' : 'All learning paths' }}</h2>
+    <h2 class="heading-navy-1 margin-left-small margin-bottom-small margin-right-small">{{ __('academy.paths.topic_guides') }}</h2>
 
     @if (!$user)
         <div class="learning-path-alert">

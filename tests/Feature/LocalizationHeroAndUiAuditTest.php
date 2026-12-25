@@ -354,9 +354,9 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             ->assertRedirect('/');
 
         $lpId = $this->get('/web-security/learning-paths')->assertOk()->getContent();
-        $this->assertStringContainsString('Semua jalur belajar', $lpId);
+        $this->assertStringContainsString('Panduan per topik', $lpId);
         $this->assertStringContainsString('Lihat jalur', $lpId);
-        $this->assertStringNotContainsString('All learning paths', $lpId);
+        $this->assertStringNotContainsString('Topic guides', $lpId);
         $this->assertStringNotContainsString("SecDevLab's Repeater", $lpId);
 
         $allMatId = $this->get('/web-security/all-materials')->assertOk()->getContent();

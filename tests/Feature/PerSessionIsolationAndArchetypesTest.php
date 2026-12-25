@@ -496,8 +496,8 @@ class PerSessionIsolationAndArchetypesTest extends TestCase
         $mysqlSql = strtolower(implode('; ', $blueprint->toSql()));
         $this->assertStringContainsString("modify `ui_theme` varchar(16) not null default 'light'", $mysqlSql);
 
-        // 3. Rollback 2026_11_22_000002 (--step=2, after the cve_articles drop): default reverts to 'dark'
-        $this->artisan('migrate:rollback', ['--step' => 2])->assertExitCode(0);
+        // 3. Rollback 2026_11_22_000002 (--step=3, after the learning path and the cve_articles drop): default reverts to 'dark'
+        $this->artisan('migrate:rollback', ['--step' => 3])->assertExitCode(0);
 
         $darkRowId = DB::table('lab_sessions')->insertGetId([
             'user_id' => $this->bob->id,
@@ -531,8 +531,8 @@ class PerSessionIsolationAndArchetypesTest extends TestCase
             DB::table('lab_sessions')->where('id', $darkRowId)->delete();
         }
 
-        // 5. Rollback both 2026_11_22_000002 and 2026_11_22_000001 (--step=3) and reapply cleanly
-        $this->artisan('migrate:rollback', ['--step' => 3])->assertExitCode(0);
+        // 5. Rollback both 2026_11_22_000002 and 2026_11_22_000001 (--step=4) and reapply cleanly
+        $this->artisan('migrate:rollback', ['--step' => 4])->assertExitCode(0);
         $this->assertFalse(Schema::hasColumn('lab_sessions', 'ui_theme'));
         $this->assertFalse(Schema::hasColumn('lab_sessions', 'instance_token'));
         $this->artisan('migrate')->assertExitCode(0);

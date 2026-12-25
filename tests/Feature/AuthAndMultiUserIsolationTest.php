@@ -43,7 +43,7 @@ class AuthAndMultiUserIsolationTest extends TestCase
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
             'role' => 'owner',
-        ])->assertRedirect('/web-security/dashboard');
+        ])->assertRedirect('/onboarding');
 
         $registered = User::where('email', 'hacker@secdevlab.local')->firstOrFail();
         $this->assertSame(User::ROLE_USER, $registered->role);
@@ -427,7 +427,7 @@ class AuthAndMultiUserIsolationTest extends TestCase
             'password_confirmation' => 'secret123',
             'returnurl' => "/academy/labs/launch/{$sqliLab->id}",
         ]);
-        $regRes->assertRedirect("/academy/labs/launch/{$sqliLab->id}");
+        $regRes->assertRedirect('/onboarding?returnurl='.urlencode("/academy/labs/launch/{$sqliLab->id}"));
         $this->assertAuthenticated();
 
         $launchAlice = $this->get("/academy/labs/launch/{$sqliLab->id}");
@@ -475,7 +475,7 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $this->post('/users', [
             'email' => $userB->email,
             'password' => 'secret123',
-        ])->assertRedirect('/web-security/dashboard');
+        ])->assertRedirect('/onboarding');
 
         $allLabsBob = $this->get('/web-security/all-labs')->assertOk()->getContent();
         $this->assertStringContainsString('(0 solved)', $allLabsBob);

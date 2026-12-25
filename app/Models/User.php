@@ -26,6 +26,7 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      * Note: 'role' is intentionally excluded to prevent mass-assignment privilege escalation.
+     * The learning path fields are excluded too, LearningPathController validates and sets them.
      *
      * @var list<string>
      */
@@ -55,6 +56,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'onboarding_answers' => 'array',
+            'onboarding_completed_at' => 'datetime',
         ];
     }
 
@@ -66,6 +69,11 @@ class User extends Authenticatable
     public function isUser(): bool
     {
         return ! $this->isOwner();
+    }
+
+    public function needsOnboarding(): bool
+    {
+        return $this->isUser() && $this->onboarding_completed_at === null;
     }
 
     public function labSessions(): HasMany

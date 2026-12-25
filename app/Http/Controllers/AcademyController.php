@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\LabArchetypeResolver;
 use App\Services\LabTriggerService;
 use App\Services\LabUrlService;
+use App\Services\LearningPathService;
 use App\Services\PageLocalization;
 use App\Services\PublicCveService;
 use App\Services\SharedPageCache;
@@ -187,6 +188,7 @@ class AcademyController extends Controller
             'recentSolves' => $recentSolves,
             'points' => $points,
             'userRank' => $userRank,
+            'path' => $user?->learning_track ? LearningPathService::progress($user->learning_track, $solvedMap) : null,
             'recentCves' => $cves->latestExploited(4)['items'],
         ]);
     }

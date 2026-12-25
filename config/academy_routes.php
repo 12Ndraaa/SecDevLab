@@ -4,7 +4,6 @@ return [
     '/web-security/mystery-lab-challenge' => 'pages.web-security__mystery-lab-challenge',
     '/web-security/dashboard' => 'dashboard',
     '/web-security' => 'pages.web-security',
-    '/web-security/learning-paths' => 'pages.web-security__learning-paths',
     '/web-security/all-topics' => 'pages.web-security__all-topics',
     '/web-security/sql-injection' => 'pages.web-security__sql-injection',
     '/web-security/cross-site-scripting' => 'pages.web-security__cross-site-scripting',

@@ -36,6 +36,7 @@ class PageQueryBudgetTest extends TestCase
             'hall of fame, one category' => ['/web-security/hall-of-fame?category=jwt', 4],
             'home' => ['/', 4],
             'cve list' => ['/cve', 2],
+            'learning paths' => ['/web-security/learning-paths', 2],
         ];
     }
 

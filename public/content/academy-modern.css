@@ -3649,3 +3649,173 @@ a.sdl-card:hover {
   margin-top: 8px;
   flex-shrink: 0;
 }
+
+/* ---------- Onboarding & Learning Paths ---------- */
+.sdl-onboarding {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.sdl-onboarding__head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.sdl-onboarding__head h1 { margin: 8px 0 4px; }
+.sdl-onboarding__head p { margin: 0; }
+
+.sdl-question {
+  min-width: 0;
+  margin: 0 0 16px;
+}
+
+.sdl-question legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 14px;
+  font-family: var(--vla-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--vla-heading);
+}
+
+.sdl-question legend .vla-step-num {
+  width: auto;
+  padding: 0 8px;
+  margin: 0 8px 0 0;
+}
+
+.sdl-choices {
+  clear: both;
+  gap: 10px;
+}
+
+.sdl-choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.sdl-choice input {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--vla-accent);
+}
+
+.sdl-choice > span {
+  display: block;
+  height: 100%;
+  padding: 12px 14px 12px 40px;
+  border: 1px solid var(--vla-border-strong);
+  border-radius: 10px;
+  background: var(--vla-surface);
+}
+
+.sdl-choice strong,
+.sdl-choice small { display: block; }
+.sdl-choice strong { color: var(--vla-heading); font-size: 0.92rem; }
+.sdl-choice small { margin-top: 3px; color: var(--vla-text-muted); font-size: 0.8rem; }
+.sdl-choice:hover > span { border-color: var(--vla-accent); }
+
+.sdl-choice input:checked + span {
+  border-color: var(--vla-accent);
+  background: var(--vla-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--vla-accent);
+}
+
+.sdl-choice input:focus-visible + span {
+  outline: 3px solid var(--vla-accent-border);
+  outline-offset: 2px;
+}
+
+.sdl-onboarding__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 10px;
+}
+
+.sdl-path-card {
+  margin-bottom: 18px;
+  border-color: var(--vla-accent-border);
+}
+
+.sdl-path-card h2 { margin: 10px 0 8px; }
+.sdl-path-next { margin: 12px 0 0; overflow-wrap: anywhere; }
+
+.sdl-path-invite {
+  display: block;
+  background: var(--vla-accent-soft);
+  border-color: var(--vla-accent-border);
+  color: var(--vla-accent-hover);
+}
+
+.sdl-stage { margin-bottom: 12px; }
+
+.sdl-stage summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--vla-heading);
+}
+
+.sdl-stage summary strong { flex: 1; min-width: 0; }
+.sdl-stage summary .vla-step-num { margin: 0; flex-shrink: 0; }
+
+.sdl-quests {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.sdl-quest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--vla-border);
+}
+
+.sdl-quest__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 2px solid var(--vla-border-strong);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sdl-quest__text { flex: 1; min-width: 0; }
+.sdl-quest__text a { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.sdl-quest .vla-badge { flex-shrink: 0; }
+
+.sdl-quest.is-solved .sdl-quest__mark {
+  background: var(--vla-emerald);
+  border-color: var(--vla-emerald);
+  color: #FFFFFF;
+}
+
+.sdl-quest.is-next { background: var(--vla-accent-soft); border-radius: 8px; }
+.sdl-quest.is-next .sdl-quest__mark { border-color: var(--vla-accent); }
+
+.sdl-track {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--vla-heading);
+  text-decoration: none !important;
+}
+
+.sdl-track.is-current { border-color: var(--vla-accent); }

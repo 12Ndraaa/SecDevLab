@@ -30,6 +30,23 @@
 </div>
 @endauth
 
+@if ($path)
+<section class="vla-card sdl-path-card">
+    <span class="vla-badge vla-badge--accent">{{ __('academy.paths.mine') }}</span>
+    <h2>{{ __("academy.paths.tracks.{$path['track']}.name") }}</h2>
+    @include('learning-path.progress')
+    <div class="vla-btn-group" style="margin-top:14px">
+        @if ($path['next'])
+            <a href="{{ $path['next']->href }}" class="vla-btn vla-btn--primary" data-next-quest>{{ __('academy.paths.next_lab') }} →</a>
+        @endif
+        <a href="/web-security/learning-paths" class="vla-btn vla-btn--outline">{{ __('academy.paths.view_path') }}</a>
+        <a href="/onboarding" class="vla-btn vla-btn--ghost">{{ __('academy.paths.retake') }}</a>
+    </div>
+</section>
+@elseif ($user?->isUser())
+<a href="/onboarding" class="vla-alert sdl-path-invite">{{ __('academy.paths.invite') }} →</a>
+@endif
+
 @include('partials.widget', ['id' => 'academy-accountstatus', 'largeView' => true])
 
 <div class="vla-grid vla-grid--2" style="margin-top:26px">

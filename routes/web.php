@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademyController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CveController;
+use App\Http\Controllers\LearningPathController;
 use App\Http\Controllers\Owner\CategoryLabController;
 use App\Http\Controllers\Owner\OwnerDashboardController;
 use App\Http\Controllers\Owner\UserManagementController;
@@ -14,6 +15,7 @@ Route::get('/', [AcademyController::class, 'landing'])->name('home');
 Route::redirect('/home', '/');
 Route::get('/web-security/all-labs', [AcademyController::class, 'allLabs'])->name('all-labs');
 Route::get('/web-security/dashboard', [AcademyController::class, 'dashboard'])->name('dashboard');
+Route::get('/web-security/learning-paths', [LearningPathController::class, 'index'])->name('learning-paths');
 Route::get('/web-security/hall-of-fame', [AcademyController::class, 'leaderboard'])->name('hall-of-fame');
 Route::get('/leaderboard', [AcademyController::class, 'leaderboard'])->name('leaderboard');
 
@@ -33,6 +35,9 @@ Route::post('/users/register', [AuthController::class, 'register'])->middleware(
 Route::post('/users/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/onboarding', [LearningPathController::class, 'onboarding'])->name('onboarding');
+    Route::post('/onboarding', [LearningPathController::class, 'saveOnboarding'])->middleware('throttle:30,1');
+    Route::post('/web-security/learning-paths', [LearningPathController::class, 'chooseTrack'])->middleware('throttle:30,1');
     Route::get('/users/youraccount', [AuthController::class, 'account']);
     Route::get('/users/youraccount/personaldetails', [AuthController::class, 'account'])->name('account');
 });

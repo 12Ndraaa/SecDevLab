@@ -36,6 +36,7 @@
 
         <nav class="vla-nav" aria-label="{{ __('academy.nav.primary_nav') }}">
             <a href="/web-security/all-topics" class="{{ request()->is('web-security/all-topics') ? 'is-active' : '' }}">{{ __('academy.nav.topics') }}</a>
+            <a href="/web-security/learning-paths" class="{{ request()->is('web-security/learning-paths*') ? 'is-active' : '' }}">{{ __('academy.nav.learning_paths') }}</a>
             <a href="/web-security/all-labs" class="{{ request()->is('web-security/all-labs') ? 'is-active' : '' }}">{{ __('academy.nav.all_labs') }}</a>
             <a href="/cve" class="{{ request()->is('cve*') ? 'is-active' : '' }}">{{ __('academy.nav.cve') }}</a>
             <a href="/web-security/mystery-lab-challenge" class="{{ request()->is('web-security/mystery-lab-challenge*') ? 'is-active' : '' }}">{{ __('academy.nav.mystery') }}</a>
@@ -135,6 +136,7 @@
             <a href="/">{{ __('academy.nav.home') }}</a>
             <a href="/web-security/all-labs">{{ __('academy.nav.all_labs') }}</a>
             <a href="/web-security/all-topics">{{ __('academy.nav.topics') }}</a>
+            <a href="/web-security/learning-paths">{{ __('academy.nav.learning_paths') }}</a>
             <a href="/cve">{{ __('academy.nav.cve') }}</a>
             <a href="/web-security/hall-of-fame">{{ __('academy.nav.leaderboard') }}</a>
             <a href="/web-security/dashboard">{{ __('academy.nav.dashboard') }}</a>
