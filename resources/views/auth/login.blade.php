@@ -41,13 +41,5 @@
         {{ __('academy.auth.no_account') }}
         <a href="/users/register{{ !empty($returnUrl) ? '?returnurl='.urlencode($returnUrl) : '' }}">{{ __('academy.nav.register') }}</a>
     </p>
-
-    <div class="highlightedarea" style="margin-top:18px;margin-bottom:0">
-        <strong>{{ __('academy.auth.demo_accounts') }}</strong>
-        <ul style="margin:8px 0 0;padding-left:18px;font-size:0.84rem">
-            <li><strong>Owner:</strong> <code>owner@secdevlab.local</code> / <code>owner12345</code></li>
-            <li><strong>User:</strong> <code>user@secdevlab.local</code> / <code>user12345</code></li>
-        </ul>
-    </div>
 </div>
 @endsection

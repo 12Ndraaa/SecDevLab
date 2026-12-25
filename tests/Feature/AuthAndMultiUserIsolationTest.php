@@ -10,6 +10,7 @@ use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -46,6 +47,44 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $registered = User::where('email', 'hacker@secdevlab.local')->firstOrFail();
         $this->assertSame(User::ROLE_USER, $registered->role);
         $this->assertFalse($registered->isOwner());
+    }
+
+    public function test_login_shows_no_demo_accounts_and_production_owner_password_is_never_public(): void
+    {
+        $this->get('/users')->assertOk()->assertDontSee('owner12345')->assertDontSee('@secdevlab.local');
+
+        $this->app['env'] = 'production';
+        $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
+        $openSession = fn () => DB::table('sessions')->insert(['id' => 'stolen', 'user_id' => $owner->id, 'payload' => '', 'last_activity' => time()]);
+        $seed = function (?string $password) use ($owner): string {
+            config(['app.owner_password' => $password]);
+            (new UserSeeder)->run();
+
+            return $owner->refresh()->password;
+        };
+
+        // The public password is replaced, and sessions opened with it end.
+        foreach ([null, 'owner12345', 'from-railway'] as $variable) {
+            $owner->update(['password' => 'owner12345']);
+            $openSession();
+            $this->assertFalse(Hash::check('owner12345', $seed($variable)));
+            $this->assertDatabaseMissing('sessions', ['id' => 'stolen']);
+        }
+        $this->assertTrue(Hash::check('from-railway', $owner->password));
+
+        // A password changed in the panel survives later deploys.
+        $owner->update(['password' => 'changed-in-panel']);
+        $openSession();
+        $this->assertTrue(Hash::check('changed-in-panel', $seed('from-railway')));
+        $this->assertTrue(Hash::check('changed-in-panel', $seed(null)));
+        $this->assertDatabaseHas('sessions', ['id' => 'stolen']);
+
+        // A fresh production database gets the owner only.
+        User::query()->delete();
+        config(['app.owner_password' => 'from-railway']);
+        (new UserSeeder)->run();
+        $this->assertSame(['owner@secdevlab.local'], User::pluck('email')->all());
+        $this->assertTrue(Hash::check('from-railway', User::firstOrFail()->password));
     }
 
     public function test_user_seeder_migrates_legacy_vulnlab_demo_accounts_to_secdevlab_preserving_progress(): void

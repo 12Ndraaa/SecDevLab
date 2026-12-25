@@ -53,8 +53,8 @@ class AcademyCatalogAndPagesTest extends TestCase
         $this->assertStringNotContainsString('<script', strtolower($homeHtml));
 
         $loginHtml = $this->get('/users')->assertOk()->getContent();
-        $this->assertStringContainsString('owner@secdevlab.local', $loginHtml);
-        $this->assertStringContainsString('user@secdevlab.local', $loginHtml);
+        $this->assertStringNotContainsString('owner@secdevlab.local', $loginHtml);
+        $this->assertStringNotContainsString('user@secdevlab.local', $loginHtml);
         $this->assertStringNotContainsStringIgnoringCase('vulnlab', $loginHtml);
 
         $this->get('/home')->assertRedirect('/');

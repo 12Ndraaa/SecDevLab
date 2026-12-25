@@ -11,9 +11,10 @@ Platform akademi keamanan web & eksplorasi CVE berbasis **Laravel 12 + MySQL (La
    - Simulasi environment target `/lab-env/{labId}` mempertahankan tampilan shop/blog klasik dengan validasi eksploit yang diperketat (tanpa shortcut `solve=1`).
 2. **2 Role Akun (`owner` dan `user`)**:
    - Registrasi publik (`/users/register`) otomatis terkunci ke role `user`.
-   - Seeder demo:
+   - Seeder demo (lokal):
      - **Owner**: `owner@secdevlab.local` / `owner12345`
      - **User**: `user@secdevlab.local` / `user12345`
+   - Di produksi, akun **User** demo tidak dibuat. `OWNER_PASSWORD` dipakai saat akun owner baru dibuat atau masih memakai password publik di atas; password yang diganti lewat panel tidak ditimpa saat deploy.
 3. **Ensiklopedia CVE Langsung dari API Publik**:
    - Katalog `/cve` dan detail `/cve/{CVE-ID}` terhubung ke kategori & lab latihan lewat pemetaan CWE (`App\Services\PublicCveService`).
    - Sumber: NVD API v2 (daftar, cache 6 jam), CIRCL (detail, cache 24 jam, cadangan NVD), dan CISA KEV (CVE yang aktif dieksploitasi, cache 12 jam).

@@ -148,4 +148,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Used by UserSeeder for a new owner account or one still on the public demo password.
+    'owner_password' => env('OWNER_PASSWORD'),
+
 ];

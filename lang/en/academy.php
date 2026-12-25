@@ -220,7 +220,6 @@ return [
         'register_btn' => 'Create Account',
         'no_account' => 'Need an account?',
         'has_account' => 'Already registered?',
-        'demo_accounts' => 'Demo Accounts (Local Testing)',
         'account_title' => 'My Account',
         'role' => 'Account Role',
         'total_labs_solved' => 'Total Labs Solved',

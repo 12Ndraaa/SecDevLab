@@ -220,7 +220,6 @@ return [
         'register_btn' => 'Buat Akun',
         'no_account' => 'Belum punya akun?',
         'has_account' => 'Sudah terdaftar?',
-        'demo_accounts' => 'Akun Demo (Pengujian Lokal)',
         'account_title' => 'Akun Saya',
         'role' => 'Peran Akun',
         'total_labs_solved' => 'Total Lab Selesai',

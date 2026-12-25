@@ -7,18 +7,28 @@ use App\Models\LabUploadedFile;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
+    /** Published in the README, so it must never open the owner panel in production. */
+    private const PUBLIC_OWNER_PASSWORD = 'owner12345';
+
     public function run(): void
     {
         $this->upsertDemoUser(
             'owner@secdevlab.local',
             'owner@vulnlab.local',
             'Academy Owner',
-            'owner12345',
+            $this->ownerPassword(),
             User::ROLE_OWNER
         );
+
+        // The demo learner's password is public, so production does not get this account.
+        if (app()->isProduction()) {
+            return;
+        }
 
         $this->upsertDemoUser(
             'user@secdevlab.local',
@@ -27,6 +37,22 @@ class UserSeeder extends Seeder
             'user12345',
             User::ROLE_USER
         );
+    }
+
+    private function ownerPassword(): string
+    {
+        $password = (string) config('app.owner_password');
+        if (! app()->isProduction()) {
+            return $password !== '' ? $password : self::PUBLIC_OWNER_PASSWORD;
+        }
+
+        if ($password !== '' && $password !== self::PUBLIC_OWNER_PASSWORD) {
+            return $password;
+        }
+
+        $this->command?->warn('OWNER_PASSWORD is missing or public: a new or still public owner password becomes a random one.');
+
+        return Str::password(32);
     }
 
     private function upsertDemoUser(
@@ -93,7 +119,16 @@ class UserSeeder extends Seeder
             $account ??= new User();
             $account->email = $email;
             $account->name = $name;
-            $account->password = $password;
+            // Only a new account or one still on the public password is set, so a change made in the panel survives deploys.
+            $isPublic = $account->exists && Hash::check(self::PUBLIC_OWNER_PASSWORD, $account->password);
+            if (! $account->exists || ($isPublic && $password !== self::PUBLIC_OWNER_PASSWORD)) {
+                $account->password = $password;
+                // A new password must also end sessions opened with the old one.
+                $account->setRememberToken(Str::random(60));
+                if ($account->exists) {
+                    DB::table(config('session.table'))->where('user_id', $account->id)->delete();
+                }
+            }
             $account->role = $role;
             $account->save();
         });
