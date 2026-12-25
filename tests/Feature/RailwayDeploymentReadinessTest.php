@@ -7,6 +7,7 @@ use Database\Seeders\CatalogSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -112,6 +113,7 @@ class RailwayDeploymentReadinessTest extends TestCase
             ],
         ]);
 
+        Sleep::fake(syncWithCarbon: true);
         $this->artisan('db:wait', [
             '--connection' => 'unreachable_test_mysql',
             '--timeout' => 1,
