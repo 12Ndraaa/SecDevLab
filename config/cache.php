@@ -17,6 +17,9 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Store on this machine for shared page data, see App\Services\SharedPageCache.
+    'local' => env('CACHE_LOCAL_STORE', 'file'),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

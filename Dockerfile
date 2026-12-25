@@ -6,6 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     DB_CONNECTION=mysql \
+    DB_PERSISTENT=true \
     SESSION_DRIVER=database \
     CACHE_STORE=database \
     QUEUE_CONNECTION=database \

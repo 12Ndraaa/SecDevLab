@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\SharedPageCache;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,5 +24,7 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.force_https')) {
             URL::forceScheme('https');
         }
+
+        SharedPageCache::registerInvalidation();
     }
 }

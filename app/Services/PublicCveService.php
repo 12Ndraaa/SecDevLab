@@ -299,7 +299,16 @@ class PublicCveService
      */
     private function kevIfReady(): array
     {
-        return $this->cachedOrDeferred(self::KEV_KEY, 12 * self::HOUR, fn (): array => $this->fetchKev()) ?? [];
+        // The feed is over 1 MB, too much to pull from the database cache on every visit.
+        $kev = SharedPageCache::store()->get('shared:'.self::KEV_KEY);
+        if ($kev === null) {
+            $kev = $this->cachedOrDeferred(self::KEV_KEY, 12 * self::HOUR, fn (): array => $this->fetchKev(), $fresh) ?? [];
+            if ($fresh) {
+                SharedPageCache::store()->put('shared:'.self::KEV_KEY, $kev, 300);
+            }
+        }
+
+        return $kev;
     }
 
     /**
@@ -542,7 +551,7 @@ class PublicCveService
      */
     private function categoryTitles(): array
     {
-        return $this->categoryTitles ??= Category::pluck('title', 'id')->all();
+        return $this->categoryTitles ??= SharedPageCache::catalog()->pluck('title', 'id')->all();
     }
 
     /**
@@ -630,10 +639,11 @@ class PublicCveService
     /**
      * Returns what is cached right now and refreshes it after the response when it is missing or old.
      */
-    private function cachedOrDeferred(string $key, int $ttl, Closure $fetch): mixed
+    private function cachedOrDeferred(string $key, int $ttl, Closure $fetch, ?bool &$fresh = null): mixed
     {
         $hit = Cache::get($key);
-        if (($hit === null || $hit['until'] <= now()->timestamp) && Cache::add($key.':refreshing', true, 60)) {
+        $fresh = $hit !== null && $hit['until'] > now()->timestamp;
+        if (! $fresh && Cache::add($key.':refreshing', true, 60)) {
             defer(fn () => rescue(fn () => $this->cached($key, $ttl, $fetch), report: false), $key);
         }
 

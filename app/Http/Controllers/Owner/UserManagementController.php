@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LabSession;
 use App\Models\LabUploadedFile;
 use App\Models\User;
+use App\Services\SharedPageCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -123,6 +124,7 @@ class UserManagementController extends Controller
     public function resetProgress(User $user): RedirectResponse
     {
         $deletedSessions = LabSession::where('user_id', $user->id)->delete();
+        SharedPageCache::forgetSolves(); // a bulk delete fires no model event
         LabUploadedFile::where('user_id', $user->id)->delete();
 
         return redirect()->back(302, [], '/owner/users')

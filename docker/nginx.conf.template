@@ -1,3 +1,9 @@
+# Assets linked with ?v={filemtime} get a new URL on every change, the others are only kept for a week.
+map $arg_v $static_cache_control {
+    ""      "public, max-age=604800";
+    default "public, max-age=31536000, immutable";
+}
+
 server {
     listen 0.0.0.0:__PORT__ default_server;
     listen [::]:__PORT__ default_server;
@@ -14,6 +20,13 @@ server {
 
     add_header X-Content-Type-Options "nosniff" always;
 
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/css text/plain application/json application/javascript image/svg+xml;
+
     location = /favicon.ico {
         access_log off;
         log_not_found off;
@@ -29,6 +42,13 @@ server {
     # Block top-level dotfiles like /.htaccess and /.env/ while keeping /lab/{token}/.../.htaccess functional.
     location ~ ^/\.(?!well-known) {
         deny all;
+    }
+
+    location ~ ^/(?:content|web-security)/.+\.(?:css|svg|png|jpe?g|webp|woff2?)$ {
+        access_log off;
+        add_header Cache-Control $static_cache_control;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri /index.php?$query_string;
     }
 
     # Route root and trailing-slash URLs directly to Laravel even when matching

@@ -11,6 +11,7 @@ use App\Services\LabTriggerService;
 use App\Services\LabUrlService;
 use App\Services\PageLocalization;
 use App\Services\PublicCveService;
+use App\Services\SharedPageCache;
 use App\Services\WidgetRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,28 +25,21 @@ class AcademyController extends Controller
 {
     public function landing(PublicCveService $cves): View
     {
-        $categoriesCount = Category::count();
-        $labsCount = Lab::count();
-        $learnersCount = User::count();
-
-        $featuredCategories = Category::withCount('labs')
-            ->orderBy('sort_order')
-            ->limit(6)
-            ->get();
+        $categories = SharedPageCache::catalog();
 
         $exploited = $cves->latestExploited(4);
 
-        $topLeaders = $this->computeLeaderboard()->take(5)->values();
+        $leaders = $this->computeLeaderboard();
 
         return view('home', [
-            'categoriesCount' => $categoriesCount,
-            'labsCount' => $labsCount,
+            'categoriesCount' => $categories->count(),
+            'labsCount' => $categories->sum(static fn (Category $category): int => $category->labs->count()),
             'cvesCount' => $exploited['total'],
-            'learnersCount' => $learnersCount,
-            'featuredCategories' => $featuredCategories,
+            'learnersCount' => $leaders->count(),
+            'featuredCategories' => $categories->take(6),
             'hotCves' => $exploited['items'],
-            'cveCategories' => Category::findMany(array_filter(array_column($exploited['items'], 'category_id')))->keyBy('id'),
-            'topLeaders' => $topLeaders,
+            'cveCategories' => $categories->keyBy('id'),
+            'topLeaders' => $leaders->take(5)->values(),
         ]);
     }
 
@@ -66,7 +60,7 @@ class AcademyController extends Controller
         $user = Auth::user();
         $solvedMap = $user ? $user->solvedLabIdMap() : [];
 
-        $allCategories = Category::with('labs')->orderBy('sort_order')->get();
+        $allCategories = SharedPageCache::catalog();
         $totalLabs = 0;
         $solvedTotal = 0;
         $difficultyTotals = ['APPRENTICE' => 0, 'PRACTITIONER' => 0, 'EXPERT' => 0];
@@ -147,9 +141,7 @@ class AcademyController extends Controller
         $user = Auth::user();
         $solvedMap = $user ? $user->solvedLabIdMap() : [];
 
-        $categories = Category::with('labs:id,category_id,title,href,difficulty,sort_order')
-            ->orderBy('sort_order')
-            ->get();
+        $categories = SharedPageCache::catalog();
 
         $categoryStats = [];
         foreach ($categories as $cat) {
@@ -217,7 +209,7 @@ class AcademyController extends Controller
             )->values();
         }
 
-        $categories = Category::orderBy('sort_order')->get(['id', 'title']);
+        $categories = SharedPageCache::catalog();
 
         return view('leaderboard', [
             'leaders' => $leaders,
@@ -772,15 +764,13 @@ class AcademyController extends Controller
      */
     private function computeLeaderboard(?string $categoryId = null)
     {
-        $users = User::all(['id', 'name', 'role', 'created_at']);
-        $sessionsQuery = LabSession::with('lab:id,category_id,difficulty')
-            ->where('solved', true);
+        ['users' => $users, 'solves' => $solves] = SharedPageCache::solves();
 
         if ($categoryId) {
-            $sessionsQuery->whereHas('lab', static fn ($q) => $q->where('category_id', $categoryId));
+            $solves = $solves->filter(static fn (LabSession $solve): bool => $solve->lab?->category_id === $categoryId);
         }
 
-        $sessionsByUser = $sessionsQuery->get()->groupBy('user_id');
+        $sessionsByUser = $solves->groupBy('user_id');
 
         $rows = [];
         foreach ($users as $u) {

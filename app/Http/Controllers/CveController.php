@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Lab;
 use App\Services\PublicCveService;
+use App\Services\SharedPageCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -17,7 +18,7 @@ class CveController extends Controller
     {
         $text = static fn (string $key): string => is_string($value = $request->query($key)) ? trim(mb_scrub($value)) : '';
 
-        $categories = Category::orderBy('sort_order')->get(['id', 'title'])->keyBy('id');
+        $categories = SharedPageCache::catalog()->keyBy('id');
 
         $search = mb_substr($text('search'), 0, 100);
         $severity = strtoupper($text('severity'));

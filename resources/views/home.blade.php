@@ -83,7 +83,7 @@
     @foreach ($featuredCategories as $cat)
         <div class="vla-card vla-card--compact vla-card-hover">
             <div class="vla-badge-row" style="justify-content:space-between;margin-bottom:10px">
-                <span class="vla-badge vla-badge--accent">{{ $cat->labs_count }} {{ __('academy.common.labs') }}</span>
+                <span class="vla-badge vla-badge--accent">{{ $cat->labs->count() }} {{ __('academy.common.labs') }}</span>
                 <a href="/web-security/all-labs#{{ $cat->id }}" class="vla-muted-sm">{{ __('academy.common.catalog') }} &rarr;</a>
             </div>
             <h3 style="margin-bottom:12px;font-size:1.05rem"><a href="{{ $cat->topic_route }}">{{ $cat->localizedTitle() }}</a></h3>
