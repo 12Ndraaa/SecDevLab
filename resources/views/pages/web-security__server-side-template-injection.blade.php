@@ -93,7 +93,7 @@
 
 <ul class="breadcrumb-list" itemscope itemtype="http://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem"><a itemprop="item" href="/web-security"><span itemprop="name">Web Security Academy</span></a><meta itemprop="position" content="1" /></li><li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem"><a itemprop="item" href="/web-security/server-side-template-injection"><span itemprop="name">Server-side template injection</span></a><meta itemprop="position" content="2" /></li></ul>    <div class="section theme-white">
 
-        <h1 class="heading-2">Server-side template injection</h1><p>This technique was first documented by SecDevLab Research in the conference presentation <a href="/research/server-side-template-injection">Server-Side Template Injection: RCE for the Modern Web App</a>.</p><p>
+        <h1 class="heading-2">Server-side template injection</h1><p>This technique was first documented by PortSwigger Research in the conference presentation <a href="/research/server-side-template-injection">Server-Side Template Injection: RCE for the Modern Web App</a>.</p><p>
             In this section, we'll discuss what server-side template injection is and outline the basic methodology for exploiting server-side template injection vulnerabilities. We'll also suggest ways of making sure that your own use of templates doesn't expose you to server-side template injection.
         </p><div class="highlightedarea">
             <h4>Labs</h4>
@@ -102,7 +102,7 @@
             </p>
             
         <ul><li><a href="/web-security/all-labs#server-side-template-injection">View all server-side template injection labs</a></li></ul></div><p>
-            This technique was first documented by SecDevLab in our 2015 research paper on the subject. If you're interested in how we were able to exploit some of these vulnerabilities on live websites, a full write-up is available on our research page.
+            This technique was first documented by PortSwigger in its 2015 research paper on the subject. If you're interested in how they were able to exploit some of these vulnerabilities on live websites, a full write-up is available on the PortSwigger research page.
         </p><div class="highlightedarea">
 			<h4>Research</h4>
 			

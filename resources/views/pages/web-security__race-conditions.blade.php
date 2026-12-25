@@ -88,9 +88,9 @@
 </p><p>
     In this section, you'll learn how to identify and exploit different types of race condition. We'll teach you how Burp Suite's built-in tooling can help you to overcome the challenges of performing classic attacks, plus a tried and tested methodology that enables you to detect novel classes of race condition in hidden multi-step processes. These go far beyond the limit overruns that you may be familiar with already.
 </p><div class="highlightedarea">
-    <h4>SecDevLab Research</h4>
+    <h4>PortSwigger Research</h4>
     <p>
-        As usual, we've also provided a number of deliberately vulnerable labs that you can use to practice what you've learned safely against realistic targets. Many of these are based on original SecDevLab research, first presented at Black Hat USA 2023.
+        As usual, we've also provided a number of deliberately vulnerable labs that you can use to practice what you've learned safely against realistic targets. Many of these are based on original PortSwigger research, first presented at Black Hat USA 2023.
     </p>
     <p>
         For more details, check out the accompanying whitepaper: <a href="/research/smashing-the-state-machine">Smashing the state machine: The true potential of web race conditions</a>
@@ -132,7 +132,7 @@
     <a href="/web-security/all-labs">Burp Suite 2023.9</a> adds powerful new capabilities to Burp Repeater that enable you to easily send a group of parallel requests in a way that greatly reduces the impact of one of these factors, namely network jitter. Burp automatically adjusts the technique it uses to suit the HTTP version supported by the server:
 </p><ul>
     <li>For HTTP/1, it uses the classic last-byte synchronization technique.</li>
-    <li>For HTTP/2, it uses the single-packet attack technique, first demonstrated by SecDevLab Research at Black Hat USA 2023.</li>
+    <li>For HTTP/2, it uses the single-packet attack technique, first demonstrated by PortSwigger Research at Black Hat USA 2023.</li>
 </ul><p>
     The single-packet attack enables you to completely neutralize interference from network jitter by using a single TCP packet to complete 20-30 requests simultaneously.
 </p><img alt="Single-packet attack" src="/web-security/race-conditions/images/race-conditions-single-packet-attack.png"><p>
@@ -195,7 +195,7 @@ def queueRequests(target, wordlists):
 </p><p>
     We'll look at some more examples of hidden multi-step sequences later, and you'll be able to practice exploiting them in our interactive labs. However, as these vulnerabilities are quite application-specific, it's important to first understand the broader methodology you'll need to apply in order to identify them efficiently, both in the labs and in the wild.
 </p><h2 id="methodology" chunk-id="D19EA31E505F4CDED03A064B3721DFB3">Methodology</h2><p>
-    To detect and exploit hidden multi-step sequences, we recommend the following methodology, which is summarized from the whitepaper <a href="/research/smashing-the-state-machine">Smashing the state machine: The true potential of web race conditions</a> by SecDevLab Research.
+    To detect and exploit hidden multi-step sequences, we recommend the following methodology, which is summarized from the whitepaper <a href="/research/smashing-the-state-machine">Smashing the state machine: The true potential of web race conditions</a> by PortSwigger Research.
 </p><img alt="Predict, probe, prove" src="/web-security/race-conditions/images/race-conditions-methodology.png"><h3 id="1-predict-potential-collisions" chunk-id="6A4FD2EE89BC39017B6DC023C9625826" cms-ignore-validation="HEADING_CAPITALIZATION">1 - Predict potential collisions</h3><p>
     Testing every endpoint is impractical. After mapping out the target site as normal, you can reduce the number of endpoints that you need to test by asking yourself the following questions:
 </p><ul>
@@ -227,7 +227,7 @@ def queueRequests(target, wordlists):
     </p><p>
         Advanced race conditions can cause unusual and unique primitives, so the path to maximum impact isn't always immediately obvious. It may help to think of each race condition as a structural weakness rather than an isolated vulnerability.
     </p><div class="highlightedarea">
-        <h4>SecDevLab Research</h4>
+        <h4>PortSwigger Research</h4>
         <p>
             For a more detailed methodology, check out the full whitepaper: <a href="/research/smashing-the-state-machine">Smashing the state machine: The true potential of web race conditions</a>
         </p>

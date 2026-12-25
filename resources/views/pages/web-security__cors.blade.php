@@ -82,7 +82,7 @@
 
         <h1 class="heading-2">Cross-origin resource sharing (CORS)</h1><p>
 	In this section, we will explain what cross-origin resource sharing (CORS) is, describe some common examples of cross-origin resource sharing based attacks, and discuss how to protect against these attacks. This topic was written
-	in collaboration with SecDevLab Research, who popularized this attack class with the presentation <a href="/research/exploiting-cors-misconfigurations-for-bitcoins-and-bounties">Exploiting CORS misconfigurations for Bitcoins and bounties</a>.
+	in collaboration with PortSwigger Research, who popularized this attack class with the presentation <a href="/research/exploiting-cors-misconfigurations-for-bitcoins-and-bounties">Exploiting CORS misconfigurations for Bitcoins and bounties</a>.
 </p><h2 id="what-is-cors-cross-origin-resource-sharing" chunk-id="CD8FE92162E7FC3AE21070CF67D81862">What is CORS (cross-origin resource sharing)?</h2><p>
 	Cross-origin resource sharing (CORS) is a browser mechanism which enables controlled access to resources located outside of a given domain. It extends and adds flexibility to the same-origin policy (SOP). However, it also provides potential for cross-domain attacks, if a website's CORS policy is poorly configured and implemented. CORS is not a protection against cross-origin attacks such as cross-site request forgery (CSRF).
 </p><img alt="CORS" src="/web-security/images/attack-on-cors.svg"><div class="highlightedarea">

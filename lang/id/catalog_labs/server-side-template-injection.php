@@ -82,7 +82,7 @@ LABHTML,
         <li>Buka JavaDoc untuk kelas [[C6]] dan tinjau daftar "All Known Implementing Classes".</li>
         <li>Amati adanya kelas bernama [[C7]] yang dapat mengeksekusi perintah shell sembarang.</li>
         <li>
-            <p>Susun eksploitasi Anda atau adaptasi <a href="https://portswigger.net/research/server-side-template-injection">eksploitasi @albinowax</a> dari halaman riset kami sebagai berikut:</p>
+            <p>Susun eksploitasi Anda atau adaptasi <a href="https://portswigger.net/research/server-side-template-injection">eksploitasi @albinowax</a> dari halaman riset PortSwigger sebagai berikut:</p>
             [[C8]]
         </li>
         <li>Hapus sintaks tidak valid sebelumnya dan sisipkan payload baru ini ke dalam templat.</li>

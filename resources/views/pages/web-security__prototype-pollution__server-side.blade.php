@@ -149,8 +149,8 @@
     Although the fundamental concepts remain largely the same, the process of identifying server-side prototype pollution vulnerabilities, and developing them into working exploits, presents some additional challenges.
 </p><p>
     In this section, you'll learn a number of techniques for black-box detection of server-side prototype pollution. We'll cover how to do this efficiently and non-destructively, then use interactive, deliberately vulnerable labs to demonstrate how you can leverage prototype pollution for remote code execution.
-</p><h2 id="portswigger-research" cms-ignore-validation="DUPLICATE_HEADINGS">SecDevLab Research</h2><p>
-        Some of the materials and labs in this section are based on original SecDevLab research. For more technical details and an insight into how we were able to develop these techniques, check out the accompanying whitepaper by Gareth Heyes:
+</p><h2 id="portswigger-research" cms-ignore-validation="DUPLICATE_HEADINGS">PortSwigger Research</h2><p>
+        Some of the materials and labs in this section are based on original PortSwigger research. For more technical details and an insight into how they were able to develop these techniques, check out the accompanying whitepaper by Gareth Heyes:
     </p><ul>
         <li>
             <a href="https://portswigger.net/research/server-side-prototype-pollution">Server-side prototype pollution: Black-box detection without the DoS</a>
@@ -249,7 +249,7 @@ Host: vulnerable-website.com
         </ul><p>
             All of these injections are non-destructive, but still produce a consistent and distinctive change in server behavior when successful. You can use any of the techniques covered in this section to solve the <a href="/web-security/prototype-pollution/server-side/lab-detecting-server-side-prototype-pollution-without-polluted-property-reflection">accompanying lab</a>.
         </p><p id="detecting-server-side-prototype-pollution-without-polluted-property-reflection-V3L2">
-                This is just a small selection of potential techniques to give you an idea of what's possible. For more technical details and an insight into how SecDevLab Research was able to develop these techniques, check out the accompanying whitepaper <a href="https://portswigger.net/research/server-side-prototype-pollution">Server-side prototype pollution: Black-box detection without the DoS by Gareth Heyes</a>.
+                This is just a small selection of potential techniques to give you an idea of what's possible. For more technical details and an insight into how PortSwigger Research was able to develop these techniques, check out the accompanying whitepaper <a href="https://portswigger.net/research/server-side-prototype-pollution">Server-side prototype pollution: Black-box detection without the DoS by Gareth Heyes</a>.
             </p><h3 id="status-code-override" chunk-id="588B3769269F31B9E0E26B9072AC5D40">Status code override</h3><p>
             Server-side JavaScript frameworks like Express allow developers to set custom HTTP response statuses. In the case of errors, a JavaScript server may issue a generic HTTP response, but include an error object in JSON format in the body. This is one way of providing additional details about why an error occurred, which may not be obvious from the default HTTP status.
         </p><p>

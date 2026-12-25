@@ -291,9 +291,9 @@
         </p><p>
             Request smuggling is primarily associated with HTTP/1 requests. However, websites that support HTTP/2 may be vulnerable, depending on their back-end architecture.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                HTTP request smuggling was first documented in 2005, and repopularized by SecDevLab's extensive research on the topic. For details, check out the following whitepapers:
+                HTTP request smuggling was first documented in 2005, and repopularized by PortSwigger's extensive research on the topic. For details, check out the following whitepapers:
             </p>
             <ul>
                 <li><a href="/research/http-desync-attacks-request-smuggling-reborn">HTTP desync attacks: Request smuggling reborn</a></li>
@@ -482,7 +482,7 @@ Transfer-Encoding
             <h4>Read more</h4>
             
         <ul><li><a href="/web-security/request-smuggling/exploiting">Exploiting HTTP request smuggling vulnerabilities</a></li></ul></div><h2 id="advanced-http-request-smuggling">Advanced HTTP request smuggling</h2><p>
-            If you've already completed the rest of our request smuggling labs, you're ready to learn some more advanced techniques. We've created a number of interactive <span class="label-light-green-small">LABS</span> based on real-world vulnerabilities discovered by SecDevLab researchers. You'll even get a chance to try out Burp's one-of-a-kind features for HTTP/2-based testing.
+            If you've already completed the rest of our request smuggling labs, you're ready to learn some more advanced techniques. We've created a number of interactive <span class="label-light-green-small">LABS</span> based on real-world vulnerabilities discovered by PortSwigger researchers. You'll even get a chance to try out Burp's one-of-a-kind features for HTTP/2-based testing.
         </p><div class="highlightedarea">
             <h4>Read more</h4>
             

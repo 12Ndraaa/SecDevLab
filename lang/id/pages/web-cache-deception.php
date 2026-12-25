@@ -14,8 +14,8 @@ return [
     'Web cache poisoning manipulates cache keys to inject malicious content into a cached response, which is then served to other users.' => 'Web cache poisoning memanipulasi cache key agar payload berbahaya masuk ke cache dan disajikan ke korban lain.',
     'Web cache deception exploits cache rules to trick the cache into storing sensitive or private content, which the attacker can then access.' => 'Web cache deception memanfaatkan aturan caching agar data privat milik korban ikut tersimpan di cache sehingga bisa diambil oleh penyerang.',
     'For more detailed information on web cache poisoning, refer to our [[A0]]Web cache poisoning[[/A0]] Academy topic.' => 'Penjelasan rinci web cache poisoning tersedia di topik [[A0]]Web cache poisoning[[/A0]].',
-    'SecDevLab research' => 'Riset web cache deception',
-    "SecDevLab has developed several deliberately vulnerable labs that you can use to safely practice what you've learned against realistic targets. Many of these labs are based on original research first presented at Black Hat USA 2024." => 'Lab dalam topik ini dibangun untuk menyimulasikan temuan nyata teknik manipulasi aturan web cache.',
+    'PortSwigger research' => 'Riset web cache deception',
+    "There are several deliberately vulnerable labs that you can use to safely practice what you've learned against realistic targets. Many of these labs are based on original research first presented at Black Hat USA 2024." => 'Lab dalam topik ini dibangun untuk menyimulasikan temuan nyata teknik manipulasi aturan web cache.',
     'For more details, please refer to the accompanying whitepaper: [[A0]]Gotta Cache \'em all: bending the rules of web cache exploitation[[/A0]].' => 'Simak publikasi terkait: [[A0]]Gotta Cache \'em all: bending the rules of web cache exploitation[[/A0]].',
 
     // Web caches mechanics

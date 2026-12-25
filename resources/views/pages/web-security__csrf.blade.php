@@ -140,7 +140,7 @@
     In this section, we'll explain what cross-site request forgery is, describe some examples of common CSRF vulnerabilities, and explain how to prevent CSRF attacks.
 </p><h2 id="what-is-csrf" chunk-id="88CAA5E97030FAE3461158680965BAAE">What is CSRF?</h2><p>
     Cross-site request forgery (also known as CSRF) is a web security vulnerability that allows an attacker to induce users to perform actions that they do not intend to perform. It allows an attacker to partly circumvent the same origin policy, which is designed to prevent different websites from interfering with each other.
-</p><img alt="CSRF" src="/web-security/images/cross-site%20request%20forgery.svg"><div class="highlightedarea">
+</p><img alt="CSRF" src="/web-security/images/cross-site-request-forgery.svg"><div class="highlightedarea">
     <h4>Labs</h4>
     <p>
         If you're already familiar with the basic concepts behind CSRF vulnerabilities and just want to practice exploiting them on some realistic, deliberately vulnerable targets, you can access all of the labs in this topic from the link below.

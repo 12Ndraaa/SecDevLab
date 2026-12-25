@@ -145,8 +145,8 @@
 
         <h1 cms-ignore-validation="DUPLICATE_HEADINGS" class="heading-2" id="prototype-pollution-via-browser-apis" chunk-id="64C01988920944D303C06F43E418C13A">Prototype pollution via browser APIs</h1><p>
             You may be surprised to learn that there are a number of widespread prototype pollution gadgets in the JavaScript APIs commonly provided in browsers. In this section, we'll show you how to exploit these for <a href="/web-security/cross-site-scripting/dom-based">DOM XSS</a>, potentially bypassing flawed prototype pollution defenses implemented by developers.
-        </p><h2 id="portswigger-research" cms-ignore-validation="DUPLICATE_HEADINGS">SecDevLab research</h2><p>
-            The labs in this section are based on original SecDevLab research. For a technical insight into how we were able to discover these gadgets and more using DOM Invader, check out the related blog post.
+        </p><h2 id="portswigger-research" cms-ignore-validation="DUPLICATE_HEADINGS">PortSwigger research</h2><p>
+            The labs in this section are based on original PortSwigger research. For a technical insight into how they were able to discover these gadgets and more using DOM Invader, check out the related blog post.
         </p><ul>
             <li>
                 <a href="https://portswigger.net/research/widespread-prototype-pollution-gadgets">Widespread prototype pollution gadgets by Gareth Heyes</a>

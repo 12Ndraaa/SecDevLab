@@ -121,8 +121,8 @@
     <p>
         For more detailed information on web cache poisoning, refer to our <a href="/web-security/web-cache-poisoning">Web cache poisoning</a> Academy topic.
     </p>
-</div><h2 class="heading-3" id="portswigger-research">SecDevLab research</h2><p>
-    SecDevLab has developed several deliberately vulnerable labs that you can use to safely practice what you've learned against realistic targets. Many of these labs are based on original research first presented at Black Hat USA 2024.
+</div><h2 class="heading-3" id="portswigger-research">PortSwigger research</h2><p>
+    There are several deliberately vulnerable labs that you can use to safely practice what you've learned against realistic targets. Many of these labs are based on original research first presented at Black Hat USA 2024.
 </p><p>
     For more details, please refer to the accompanying whitepaper: <a href="/research/gotta-cache-em-all">Gotta Cache 'em all: bending the rules of web cache exploitation</a>.
 </p><h2 id="web-caches" chunk-id="548AA4625E33ED8BA66A88916800C402">Web caches</h2><p>

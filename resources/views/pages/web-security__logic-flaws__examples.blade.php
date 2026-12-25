@@ -184,7 +184,7 @@ if ($transferAmount &lt;= $currentBalance) {
         </p><div class="highlightedarea">
             <h4>More information</h4>
             <p>
-                For detailed information on email parsing discrepancies, including how they can be exploited, see the <a href="https://portswigger.net/research/splitting-the-email-atom">Splitting the Email Atom: Exploiting Parsers to Bypass Access Controls</a> whitepaper by Gareth Heyes of the SecDevLab Research team.
+                For detailed information on email parsing discrepancies, including how they can be exploited, see the <a href="https://portswigger.net/research/splitting-the-email-atom">Splitting the Email Atom: Exploiting Parsers to Bypass Access Controls</a> whitepaper by Gareth Heyes of the PortSwigger Research team.
             </p>
         </div>@endverbatim@include('partials.widget', ['id' => 'academy-labstatus', 'labId' => '07B1444427CE26A6AD6A4EAFDD9A2500CABAEF214AA99C6332F8D7F4BDF1E885'])@verbatim
         

@@ -297,9 +297,9 @@
                 </p>
             </li>
         </ul><p>
-            To help you practice what you've learned, we've provided deliberately vulnerable labs throughout. These are based on real-world vulnerabilities first presented at Black Hat USA 2021 by our Director of Research, <a href="https://portswigger.net/research/james-kettle">James Kettle</a>.
+            To help you practice what you've learned, we've provided deliberately vulnerable labs throughout. These are based on real-world vulnerabilities first presented at Black Hat USA 2021 by PortSwigger's Director of Research, <a href="https://portswigger.net/research/james-kettle">James Kettle</a>.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             
         <ul><li><a href="https://portswigger.net/research/http2">HTTP/2: The Sequel Is Always Worse</a></li></ul></div><h2 id="http-2-request-smuggling">HTTP/2 request smuggling</h2><p>
             In this section, we'll show you how, contrary to popular belief, implementing HTTP/2 has actually made many websites more vulnerable to request smuggling, even if they were previously safe from these kinds of attacks.

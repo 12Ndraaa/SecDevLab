@@ -279,9 +279,9 @@
         <h1 class="heading-2">Client-side desync attacks</h1><p>
             Classic desync or request smuggling attacks rely on intentionally malformed requests that ordinary browsers simply won't send. This limits these attacks to websites that use a front-end/back-end architecture. However, as we've learned from looking at <a href="/web-security/request-smuggling/browser/cl-0">CL.0 attacks</a>, it's possible to cause a desync using fully browser-compatible HTTP/1.1 requests. Not only does this open up new possibilities for server-side request smuggling, it enables a whole new class of threat - client-side desync attacks.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research.
+                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research.
             </p>
         </div><h2 id="what-is-a-client-side-desync-attack">What is a client-side desync attack?</h2><p>
             A client-side desync (CSD) is an attack that makes the victim's web browser desynchronize its own connection to the vulnerable website. This can be contrasted with regular request smuggling attacks, which desynchronize the connection between a front-end and back-end server.
@@ -545,7 +545,7 @@ Content-Type: application/x-www-form-urlencoded; charset=null, boundary=x</code>
 */</code><p>
             When the browser loads the page as HTML, it will only execute the JavaScript in the <code>&lt;script&gt;</code> tags. When it eventually loads this in a JavaScript context, it will only execute the <code>alert()</code> payload, treating the rest of the content as arbitrary developer comments.
         </p><p>
-            For more information about how we found this vulnerability in the wild, check out <a href="https://portswigger.net/research/browser-powered-desync-attacks#cisco">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research.
+            For more information about how they found this vulnerability in the wild, check out <a href="https://portswigger.net/research/browser-powered-desync-attacks#cisco">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research.
         </p><h3 id="pivoting-attacks-against-internal-infrastructure">Pivoting attacks against internal infrastructure</h3><p>
             Most server-side desync attacks involve manipulating HTTP headers in a way that is only possible using tools like Burp Repeater. For example, it's not possible to make someone's browser send a request with a log4shell payload in the <code>User-Agent</code> header:
         </p><code class="code-scrollable">GET / HTTP/1.1

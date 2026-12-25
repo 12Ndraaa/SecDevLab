@@ -91,7 +91,7 @@
             Server-side request forgery is a web security vulnerability that allows an attacker to cause the server-side application to make requests to an unintended location.
         </p><p>
             In a typical SSRF attack, the attacker might cause the server to make a connection to internal-only services within the organization's infrastructure. In other cases, they may be able to force the server to connect to arbitrary external systems. This could leak sensitive data, such as authorization credentials.
-        </p><img alt="SSRF" src="/web-security/images/server-side%20request%20forgery.svg"><h2 id="labs" cms-ignore-validation="DUPLICATE_HEADINGS">Labs</h2><p>
+        </p><img alt="SSRF" src="/web-security/images/server-side-request-forgery.svg"><h2 id="labs" cms-ignore-validation="DUPLICATE_HEADINGS">Labs</h2><p>
                 If you're familiar with the basic concepts behind SSRF vulnerabilities and want to practice exploiting them on some realistic, deliberately vulnerable targets, you can access labs in this topic from the link below.
             </p><ul>
             <li><a href="/web-security/all-labs#server-side-request-forgery-ssrf">View all SSRF labs</a></li>

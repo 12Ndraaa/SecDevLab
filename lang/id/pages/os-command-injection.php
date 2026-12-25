@@ -60,5 +60,5 @@ return [
     'Validating that the input contains only alphanumeric characters, no other syntax or whitespace.' => 'Memastikan input hanya berisi karakter alfanumerik tanpa simbol atau spasi.',
     'Never attempt to sanitize input by escaping shell metacharacters. In practice, this is just too error-prone and vulnerable to being bypassed by a skilled attacker.' => 'Jangan hanya mengandalkan escaping metakarakter shell karena terlalu rawan kesalahan dan mudah ditembus penyerang berpengalaman.',
     'Find OS command injection vulnerabilities using Burp Suite\'s web vulnerability scanner' => 'Temukan celah OS command injection dengan pemindai otomatis',
-    'Read SecDevLab Research\'s writeup of the Hunting Asynchronous Vulnerabilities presentation from 44Con and BSides Manchester' => 'Baca riset Hunting Asynchronous Vulnerabilities dari konferensi keamanan web',
+    'Read PortSwigger Research\'s writeup of the Hunting Asynchronous Vulnerabilities presentation from 44Con and BSides Manchester' => 'Baca riset Hunting Asynchronous Vulnerabilities dari konferensi keamanan web',
 ];

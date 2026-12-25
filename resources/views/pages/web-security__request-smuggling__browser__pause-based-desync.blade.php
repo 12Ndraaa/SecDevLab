@@ -281,9 +281,9 @@
         </p><p>
             Servers are commonly configured with a read timeout. If they don't receive any more data for a certain amount of time, they treat the request as complete and issue a response, regardless of how many bytes they were told to expect. Pause-based desync vulnerabilities can occur when a server times out a request but leaves the connection open for reuse. Given the right conditions, this behavior can provide an alternative vector for both server-side and client-side desync attacks.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research.
+                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research.
             </p>
         </div><h2 id="server-side-pause-based-desync">Server-side pause-based desync</h2><p>
             You can potentially use the pause-based technique to elicit <a href="/web-security/request-smuggling/browser/cl-0">CL.0</a>-like behavior, allowing you to construct server-side request smuggling exploits for websites that may initially appear secure.
@@ -347,9 +347,9 @@ Foo: x</code><p>
         </p><p>
             We've found that servers are more likely to be vulnerable when they generate a response themselves rather than passing the request to the application.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                Our research team discovered this vulnerability on the widely used Apache HTTP Server, which exhibited this behavior when performing server-level redirects from <code>/example</code> to <code>/example/</code>. We reported this issue and it has been fixed in version 2.4.53, so make sure to update if you haven't already. For more details, check out <a href="https://portswigger.net/research/browser-powered-desync-attacks#pause">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research.
+                The PortSwigger research team discovered this vulnerability on the widely used Apache HTTP Server, which exhibited this behavior when performing server-level redirects from <code>/example</code> to <code>/example/</code>. They reported this issue and it has been fixed in version 2.4.53, so make sure to update if you haven't already. For more details, check out <a href="https://portswigger.net/research/browser-powered-desync-attacks#pause">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research.
             </p>
         </div><h3 id="testing-for-pause-based-cl-0-vulnerabilities">Testing for pause-based CL.0 vulnerabilities</h3><p>
             It's possible to test for pause-based CL.0 vulnerabilities using Burp Repeater, but only if the front-end server forwards the back-end's post-timeout response to you the moment it's generated, which isn't always the case. We recommend using the <a href="https://portswigger.net/bappstore/9abaa233088242e8be252cd4ff534988">Turbo Intruder</a> extension as it lets you pause mid-request then resume regardless of whether you've received a response.

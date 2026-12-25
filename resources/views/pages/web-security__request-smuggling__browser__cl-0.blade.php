@@ -283,9 +283,9 @@
         </p><p>
             If the back-end server exhibits this behavior, but the front-end still uses the <code>Content-Length</code> header to determine where the request ends, you can potentially exploit this discrepancy for HTTP request smuggling. We've decided to call this a "CL.0" vulnerability.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research.
+                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research.
             </p>
         </div><h2 id="testing-for-cl-0-vulnerabilities">Testing for CL.0 vulnerabilities</h2><p>
             To probe for CL.0 vulnerabilities, first send a request containing another partial request in its body, then send a normal follow-up request. You can then check to see whether the response to the follow-up request was affected by the smuggled prefix.

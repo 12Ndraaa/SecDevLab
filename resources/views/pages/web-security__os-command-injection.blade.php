@@ -251,7 +251,7 @@ aiwefwlguh
             <h4>Read more</h4>
 
 
-        <ul><li><a href="/web-security/all-labs">Find OS command injection vulnerabilities using Burp Suite's web vulnerability scanner</a></li><li><a href="/research/hunting-asynchronous-vulnerabilities">Read SecDevLab Research's writeup of the Hunting Asynchronous Vulnerabilities presentation from 44Con and BSides Manchester</a></li></ul></div>
+        <ul><li><a href="/web-security/all-labs">Find OS command injection vulnerabilities using Burp Suite's web vulnerability scanner</a></li><li><a href="/research/hunting-asynchronous-vulnerabilities">Read PortSwigger Research's writeup of the Hunting Asynchronous Vulnerabilities presentation from 44Con and BSides Manchester</a></li></ul></div>
         
         @endverbatim@include('partials.widget', ['id' => 'academy-registration-footer'])@verbatim
     

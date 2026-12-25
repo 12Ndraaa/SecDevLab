@@ -279,9 +279,9 @@
         <h1 class="heading-2">Browser-powered request smuggling</h1><p>
             In this section, you'll learn how you can craft high-severity exploits without relying on malformed requests that browsers will never send. Not only does this expose a whole new range of websites to server-side request smuggling, it enables you to perform client-side variations of these attacks by inducing a victim's browser to poison its own connection to a vulnerable web server.
         </p><div class="highlightedarea">
-            <h4>SecDevLab Research</h4>
+            <h4>PortSwigger Research</h4>
             <p>
-                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by SecDevLab Research. This research also led to the discovery of a bypass technique for Host header filters, using <a href="/web-security/host-header/exploiting#connection-state-attacks">connection-state flaws</a>.
+                The materials and labs in this section are based on <a href="https://portswigger.net/research/browser-powered-desync-attacks">Browser-Powered Desync Attacks: A New Frontier in HTTP Request Smuggling</a> by PortSwigger Research. This research also led to the discovery of a bypass technique for Host header filters, using <a href="/web-security/host-header/exploiting#connection-state-attacks">connection-state flaws</a>.
             </p>
         </div><h2 id="cl-0-request-smuggling" cms-ignore-validation="DUPLICATE_HEADINGS">CL.0 request smuggling</h2><p>
             Back-end servers can sometimes be persuaded to ignore the <code>Content-Length</code> header, which effectively means they ignore the body of incoming requests. This paves the way for request smuggling attacks that don't rely on <a href="/web-security/request-smuggling#how-do-http-request-smuggling-vulnerabilities-arise">chunked transfer encoding</a> or <a href="/web-security/request-smuggling/advanced/http2-downgrading">HTTP/2 downgrading</a>.

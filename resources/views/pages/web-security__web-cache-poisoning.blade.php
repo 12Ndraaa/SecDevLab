@@ -140,7 +140,7 @@
             </p>
             
         <ul><li><a href="/web-security/all-labs#web-cache-poisoning">View all web cache poisoning labs</a></li></ul></div><h3 id="web-cache-poisoning-research">Web cache poisoning research</h3><p>
-			This technique was first popularized by our 2018 research paper, "Practical Web Cache Poisoning", and developed further in 2020 with a second research paper, "Web Cache Entanglement: Novel Pathways to Poisoning". If you're interested in a detailed description of how we discovered and exploited these vulnerabilities in the wild, the full write-ups are available on our research page.
+			This technique was first popularized by PortSwigger's 2018 research paper, "Practical Web Cache Poisoning", and developed further in 2020 with a second research paper, "Web Cache Entanglement: Novel Pathways to Poisoning". If you're interested in a detailed description of how they discovered and exploited these vulnerabilities in the wild, the full write-ups are available on the PortSwigger research page.
 		</p><div class="highlightedarea">
 			<h4>Research</h4>
 			<ul>
