@@ -6,6 +6,7 @@ use App\Models\LabSession;
 use App\Models\LabUploadedFile;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -15,15 +16,28 @@ class UserSeeder extends Seeder
     /** Published in the README, so it must never open the owner panel in production. */
     private const PUBLIC_OWNER_PASSWORD = 'owner12345';
 
+    /** Hash of the last OWNER_PASSWORD applied, so an unchanged variable never undoes a change made in the panel. */
+    private const APPLIED_OWNER_PASSWORD_KEY = 'secdevlab_applied_owner_password';
+
     public function run(): void
     {
+        $variable = $this->ownerPasswordVariable();
+        $isNewVariable = $variable !== null
+            && ! Hash::check($variable, (string) Cache::get(self::APPLIED_OWNER_PASSWORD_KEY, ''));
+
         $this->upsertDemoUser(
             'owner@secdevlab.local',
             'owner@vulnlab.local',
             'Academy Owner',
-            $this->ownerPassword(),
-            User::ROLE_OWNER
+            $variable ?? $this->fallbackOwnerPassword(),
+            User::ROLE_OWNER,
+            $isNewVariable
         );
+
+        if ($isNewVariable) {
+            Cache::forever(self::APPLIED_OWNER_PASSWORD_KEY, Hash::make($variable));
+            $this->command?->info('Owner password set from OWNER_PASSWORD.');
+        }
 
         // The demo learner's password is public, so production does not get this account.
         if (app()->isProduction()) {
@@ -39,15 +53,18 @@ class UserSeeder extends Seeder
         );
     }
 
-    private function ownerPassword(): string
+    private function ownerPasswordVariable(): ?string
     {
-        $password = (string) config('app.owner_password');
-        if (! app()->isProduction()) {
-            return $password !== '' ? $password : self::PUBLIC_OWNER_PASSWORD;
-        }
+        // A line break pasted into the variable could never be typed in the login form.
+        $password = trim((string) config('app.owner_password'), "\r\n");
 
-        if ($password !== '' && $password !== self::PUBLIC_OWNER_PASSWORD) {
-            return $password;
+        return in_array($password, ['', self::PUBLIC_OWNER_PASSWORD], true) ? null : $password;
+    }
+
+    private function fallbackOwnerPassword(): string
+    {
+        if (! app()->isProduction()) {
+            return self::PUBLIC_OWNER_PASSWORD;
         }
 
         $this->command?->warn('OWNER_PASSWORD is missing or public: a new or still public owner password becomes a random one.');
@@ -60,9 +77,10 @@ class UserSeeder extends Seeder
         string $legacyEmail,
         string $name,
         string $password,
-        string $role
+        string $role,
+        bool $replacePassword = false
     ): void {
-        DB::transaction(function () use ($email, $legacyEmail, $name, $password, $role): void {
+        DB::transaction(function () use ($email, $legacyEmail, $name, $password, $role, $replacePassword): void {
             $account = User::whereRaw('LOWER(email) = ?', [strtolower($email)])->first();
             $legacy = User::whereRaw('LOWER(email) = ?', [strtolower($legacyEmail)])->first();
 
@@ -119,9 +137,9 @@ class UserSeeder extends Seeder
             $account ??= new User();
             $account->email = $email;
             $account->name = $name;
-            // Only a new account or one still on the public password is set, so a change made in the panel survives deploys.
             $isPublic = $account->exists && Hash::check(self::PUBLIC_OWNER_PASSWORD, $account->password);
-            if (! $account->exists || ($isPublic && $password !== self::PUBLIC_OWNER_PASSWORD)) {
+            $mustReplace = $replacePassword || ($isPublic && $password !== self::PUBLIC_OWNER_PASSWORD);
+            if (! $account->exists || ($mustReplace && ! Hash::check($password, $account->password))) {
                 $account->password = $password;
                 // A new password must also end sessions opened with the old one.
                 $account->setRememberToken(Str::random(60));

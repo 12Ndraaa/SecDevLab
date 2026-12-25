@@ -14,7 +14,7 @@ Platform akademi keamanan web & eksplorasi CVE berbasis **Laravel 12 + MySQL (La
    - Seeder demo (lokal):
      - **Owner**: `owner@secdevlab.local` / `owner12345`
      - **User**: `user@secdevlab.local` / `user12345`
-   - Di produksi, akun **User** demo tidak dibuat. `OWNER_PASSWORD` dipakai saat akun owner baru dibuat atau masih memakai password publik di atas; password yang diganti lewat panel tidak ditimpa saat deploy.
+   - Di produksi, akun **User** demo tidak dibuat. Password owner mengikuti `OWNER_PASSWORD` setiap kali nilai variabel itu berubah; password yang diganti lewat panel tidak ditimpa selama nilainya tetap. Lupa password: ganti nilai `OWNER_PASSWORD`, lalu deploy ulang.
 3. **Ensiklopedia CVE Langsung dari API Publik**:
    - Katalog `/cve` dan detail `/cve/{CVE-ID}` terhubung ke kategori & lab latihan lewat pemetaan CWE (`App\Services\PublicCveService`).
    - Sumber: NVD API v2 (daftar, cache 6 jam), CIRCL (detail, cache 24 jam, cadangan NVD), dan CISA KEV (CVE yang aktif dieksploitasi, cache 12 jam).

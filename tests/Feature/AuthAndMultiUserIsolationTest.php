@@ -12,6 +12,7 @@ use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
 class AuthAndMultiUserIsolationTest extends TestCase
@@ -85,6 +86,45 @@ class AuthAndMultiUserIsolationTest extends TestCase
         (new UserSeeder)->run();
         $this->assertSame(['owner@secdevlab.local'], User::pluck('email')->all());
         $this->assertTrue(Hash::check('from-railway', User::firstOrFail()->password));
+    }
+
+    public function test_owner_password_from_a_cached_config_replaces_a_random_one_but_not_a_panel_change(): void
+    {
+        // Build a real config cache, as docker/start.sh does, outside the project's own cache path.
+        $cache = 'storage/framework/config-test-'.getmypid().'.php';
+        try {
+            Process::path(base_path())
+                ->env(['APP_CONFIG_CACHE' => $cache, 'OWNER_PASSWORD' => 'from-railway'])
+                ->run([PHP_BINARY, 'artisan', 'config:cache'])
+                ->throw();
+            $cachedPassword = (require base_path($cache))['app']['owner_password'];
+        } finally {
+            @unlink(base_path($cache));
+        }
+
+        $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
+        $deployWith = function (?string $password): void {
+            config(['app.owner_password' => $password]);
+            $this->app['env'] = 'production';
+            (new UserSeeder)->run();
+            $this->app['env'] = 'testing'; // Laravel skips the CSRF check only in this environment.
+        };
+        $assertLogin = function (string $password): void {
+            $this->post('/users', ['email' => 'owner@secdevlab.local', 'password' => $password, 'returnurl' => '/owner'])->assertRedirect('/owner');
+            $this->post('/users/logout');
+        };
+
+        // An earlier deploy without the variable left a random password.
+        $deployWith(null);
+        $deployWith($cachedPassword);
+        $assertLogin('from-railway');
+
+        // The same variable does not undo a change made in the panel; a new value does apply.
+        $owner->refresh()->update(['password' => 'changed-in-panel']);
+        $deployWith($cachedPassword);
+        $assertLogin('changed-in-panel');
+        $deployWith('new-railway-value');
+        $assertLogin('new-railway-value');
     }
 
     public function test_expired_csrf_token_returns_to_the_form_with_a_friendly_message(): void
