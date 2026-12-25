@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LabSession;
+use App\Support\LocalUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,11 +45,6 @@ class PreferenceController extends Controller
 
     private function safeBack(Request $request): RedirectResponse
     {
-        $redirect = trim((string) $request->input('redirect_to', ''));
-        if ($redirect !== '' && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//') && ! str_starts_with($redirect, '/\\')) {
-            return redirect($redirect);
-        }
-
-        return redirect()->back(302, [], '/');
+        return redirect(LocalUrl::path($request->input('redirect_to'), LocalUrl::previous('/')));
     }
 }

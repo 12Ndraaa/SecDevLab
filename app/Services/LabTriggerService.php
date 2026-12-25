@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Lab;
 use App\Models\LabSession;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 
 class LabTriggerService
 {
@@ -653,6 +654,16 @@ class LabTriggerService
             ];
         }
 
+        // Counted per lab session, so learners behind one classroom IP do not block each other.
+        $attempts = 'submit-flag:'.$session->id;
+        if (RateLimiter::tooManyAttempts($attempts, 20)) {
+            return [
+                'ok' => false,
+                'reason' => 'throttled',
+                'error' => __('academy.workbench.solution_throttled', ['seconds' => RateLimiter::availableIn($attempts)]),
+            ];
+        }
+
         $expectedFlag = $session->ctfFlag();
         $matched = hash_equals($expectedFlag, $trimmed);
 
@@ -677,6 +688,8 @@ class LabTriggerService
         }
 
         if (! $matched) {
+            RateLimiter::hit($attempts, 60);
+
             return [
                 'ok' => false,
                 'reason' => 'wrong',

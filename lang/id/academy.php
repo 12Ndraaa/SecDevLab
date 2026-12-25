@@ -226,6 +226,7 @@ return [
         'solved_labs_heading' => 'Lab yang Diselesaikan',
         'invalid_credentials' => 'Email atau kata sandi salah.',
         'session_expired' => 'Sesi halaman telah berakhir, silakan coba lagi.',
+        'too_many_attempts' => 'Terlalu banyak percobaan. Tunggu :seconds detik, lalu coba lagi.',
     ],
     'widgets' => [
         'solved' => 'Selesai',
@@ -398,6 +399,7 @@ return [
         'cart_insufficient' => 'Saldo toko ($100.00) tidak cukup untuk membeli barang seharga $1337.00 tanpa diskon atau celah manipulasi harga.',
         'solution_need_exfil' => 'Solusi ditolak: selesaikan tahap eksploitasi dan ekstraksi data terlebih dahulu sebelum mengirim kunci rahasia.',
         'solution_wrong' => 'Flag salah. Salin nilai SDL{...} lengkap dari sesi lab ini, lalu kirim lagi.',
+        'solution_throttled' => 'Terlalu banyak flag salah. Tunggu :seconds detik, lalu coba lagi.',
         'coupon_offer' => 'Kode kupon toko ini:',
         'coupon_applied' => 'Kupon diterapkan, tetapi saldo toko masih belum cukup untuk total belanja.',
         'coupon_already' => 'Kupon sudah dipakai',

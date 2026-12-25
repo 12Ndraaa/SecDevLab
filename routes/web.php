@@ -22,14 +22,14 @@ Route::get('/cve', [CveController::class, 'index'])->name('cve.index');
 Route::get('/cve/{cveId}', [CveController::class, 'show'])->where('cveId', '(?i:CVE)-\d{4}-\d{4,}')->name('cve.show');
 
 // Zero-JS Session Preferences (Bilingual EN/ID; Light-only theme)
-Route::post('/preferences/locale', [PreferenceController::class, 'setLocale'])->name('preferences.locale');
+Route::post('/preferences/locale', [PreferenceController::class, 'setLocale'])->middleware('throttle:locale')->name('preferences.locale');
 Route::any('/preferences/theme', static fn () => abort(404));
 
 // 2. Multi-User Authentication Routes (/users/*)
 Route::get('/users', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/users', [AuthController::class, 'login']);
+Route::post('/users', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/users/register', [AuthController::class, 'showRegister'])->name('register');
-Route::post('/users/register', [AuthController::class, 'register']);
+Route::post('/users/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/users/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {

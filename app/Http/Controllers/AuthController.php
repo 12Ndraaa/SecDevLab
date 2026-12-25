@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\User;
+use App\Support\LocalUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ class AuthController extends Controller
         }
 
         return view('auth.login', [
-            'returnUrl' => (string) $request->query('returnurl', ''),
+            'returnUrl' => LocalUrl::path($request->query('returnurl'), ''),
         ]);
     }
 
@@ -52,7 +53,7 @@ class AuthController extends Controller
                 ->each(static fn (LabSession $s) => $s->setUiLocale($sessionLocale, false));
         }
 
-        return redirect($this->safeReturnUrl((string) $request->input('returnurl', '')));
+        return redirect(LocalUrl::path($request->input('returnurl'), '/web-security/dashboard'));
     }
 
     public function showRegister(Request $request): View|RedirectResponse
@@ -62,7 +63,7 @@ class AuthController extends Controller
         }
 
         return view('auth.register', [
-            'returnUrl' => (string) $request->query('returnurl', ''),
+            'returnUrl' => LocalUrl::path($request->query('returnurl'), ''),
         ]);
     }
 
@@ -95,7 +96,7 @@ class AuthController extends Controller
             Cache::forever("secdevlab_user_locale:{$user->id}", $sessionLocale);
         }
 
-        return redirect($this->safeReturnUrl((string) $request->input('returnurl', '')));
+        return redirect(LocalUrl::path($request->input('returnurl'), '/web-security/dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse
@@ -130,15 +131,5 @@ class AuthController extends Controller
             'solvedSessions' => $solvedSessions,
             'totalLabs' => Lab::count(),
         ]);
-    }
-
-    private function safeReturnUrl(string $url): string
-    {
-        $trimmed = trim($url);
-        if ($trimmed !== '' && str_starts_with($trimmed, '/') && ! str_starts_with($trimmed, '//') && ! str_starts_with($trimmed, '/\\')) {
-            return $trimmed;
-        }
-
-        return '/web-security/dashboard';
     }
 }

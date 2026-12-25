@@ -226,6 +226,7 @@ return [
         'solved_labs_heading' => 'Solved Labs',
         'invalid_credentials' => 'Invalid email or password.',
         'session_expired' => 'Your session has expired, please try again.',
+        'too_many_attempts' => 'Too many attempts. Please wait :seconds seconds and try again.',
     ],
     'widgets' => [
         'solved' => 'Solved',
@@ -398,6 +399,7 @@ return [
         'cart_insufficient' => 'Not enough store credit ($100.00) to purchase $1337.00 item without a valid discount or price flaw.',
         'solution_need_exfil' => 'Solution rejected: complete the vulnerability exploitation / exfiltration step before submitting the secret.',
         'solution_wrong' => 'Wrong flag. Copy the complete SDL{...} value from this lab session and submit it again.',
+        'solution_throttled' => 'Too many wrong flags. Please wait :seconds seconds and try again.',
         'coupon_offer' => 'Coupon codes for this shop:',
         'coupon_applied' => 'Coupon applied, but your store credit still does not cover the total.',
         'coupon_already' => 'Coupon already applied',

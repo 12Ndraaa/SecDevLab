@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Middleware\DropArrayInput;
 use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\LabSecurityHeaders;
+use App\Http\Middleware\PlatformSecurityHeaders;
 use App\Http\Middleware\ResolveSubdomainLab;
 use App\Http\Middleware\SetLocaleAndTheme;
+use App\Support\LocalUrl;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,10 +29,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
-        $middleware->prepend(ResolveSubdomainLab::class);
+        $middleware->prepend([ResolveSubdomainLab::class, PlatformSecurityHeaders::class]);
 
         $middleware->web(append: [
             SetLocaleAndTheme::class,
+        ], prepend: [
+            DropArrayInput::class,
         ]);
 
         $middleware->alias([
@@ -53,7 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             // The CSRF check runs before SetLocaleAndTheme, so the language is not set yet.
-            return app(SetLocaleAndTheme::class)->handle($request, static fn (): RedirectResponse => back()
+            return app(SetLocaleAndTheme::class)->handle($request, static fn (): RedirectResponse => redirect(LocalUrl::previous('/'))
                 ->withInput($request->except('password', 'password_confirmation'))
                 ->with('error', __('academy.auth.session_expired')));
         });
