@@ -50,4 +50,7 @@ return [
     'On this page:' => 'Di halaman ini:',
     'Error' => 'Galat',
     'An error occurred. We apologise for the inconvenience.' => 'Terjadi kesalahan. Maaf atas ketidaknyamanan ini.',
+    'APPRENTICE' => 'PEMULA',
+    'PRACTITIONER' => 'MENENGAH',
+    'EXPERT' => 'AHLI',
 ];

@@ -51,12 +51,12 @@
             <div class="lw-grid lw-grid--balanced">
                 <form method="POST" action="{{ $basePath }}/api" class="lw-form">
                     <div class="lw-ide-urlbar">
-                        <select id="api-method-select" name="apiMethod" aria-label="HTTP Method">
+                        <select id="api-method-select" name="apiMethod" aria-label="{{ __('academy.workbench.api_method_label') }}">
                             @foreach (['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] as $m)
                                 <option value="{{ $m }}" @selected(strtoupper((string) ($params['apiMethod'] ?? 'GET')) === $m)>{{ $m }}</option>
                             @endforeach
                         </select>
-                        <input type="text" id="api-path-input" name="apiPath" value="{{ $params['apiPath'] ?? '/api/user/wiener' }}" aria-label="API Path" class="lw-mono">
+                        <input type="text" id="api-path-input" name="apiPath" value="{{ $params['apiPath'] ?? '/api/user/wiener' }}" aria-label="{{ __('academy.workbench.api_path_label') }}" class="lw-mono">
                         <button type="submit" class="lw-btn lw-btn--primary">{{ __('academy.workbench.send_api_btn') }}</button>
                     </div>
                     <label for="api-body-input">{{ __('academy.workbench.json_body_label') }}</label>

@@ -33,11 +33,6 @@ class Category extends Model
         return $this->hasMany(Lab::class, 'category_id', 'id')->orderBy('sort_order');
     }
 
-    public function cveArticles(): HasMany
-    {
-        return $this->hasMany(CveArticle::class, 'category_id', 'id');
-    }
-
     public function syncLabCount(): void
     {
         $this->lab_count = $this->labs()->count();

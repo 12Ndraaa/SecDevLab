@@ -379,4 +379,9 @@ return [
     'If you require loading of external resources, ensure you only allow scripts that do not aid an attacker to exploit your site. For example, if you whitelist certain domains then an attacker can load any script from those domains. Where possible, try to host resources on your own domain.' => 'Jika tetap harus memuat sumber daya eksternal, pilih domain secara ketat atau host aset lokal di domain sendiri karena domain pihak ketiga yang longgar bisa disalahgunakan penyerang.',
     'If that is not possible then you can use hash- or nonce-based policy to allow scripts on different domains. A nonce is a random string that is added as an attribute of a script or resource, which will only be executed if the random string matches the server-generated one. An attacker is unable to guess the randomized string and therefore cannot invoke a script or resource with a valid nonce and so the resource will not be executed.' => 'Alternatif yang jauh lebih aman untuk skrip tepercaya lintas domain atau inline adalah memakai hash atau nonce acak per permintaan yang tidak bisa ditebak penyerang.',
     'Mitigating XSS attacks using CSP' => 'Memitigasi serangan XSS memakai CSP',
+    'How to prevent XSS attacks' => 'Cara mencegah serangan XSS',
+    'Mitigating dangling markup attacks using CSP' => 'Mencegah serangan dangling markup dengan CSP',
+    'Bypassing CSP with policy injection' => 'Melewati CSP dengan injeksi kebijakan (policy injection)',
+    'Protecting against clickjacking using CSP' => 'Melindungi aplikasi dari clickjacking dengan CSP',
+    'Constructing an advanced AngularJS sandbox escape' => 'Menyusun sandbox escape AngularJS tingkat lanjut',
 ];

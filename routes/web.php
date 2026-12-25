@@ -4,7 +4,6 @@ use App\Http\Controllers\AcademyController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CveController;
 use App\Http\Controllers\Owner\CategoryLabController;
-use App\Http\Controllers\Owner\CveManagementController;
 use App\Http\Controllers\Owner\OwnerDashboardController;
 use App\Http\Controllers\Owner\UserManagementController;
 use App\Http\Controllers\PreferenceController;
@@ -20,7 +19,7 @@ Route::get('/leaderboard', [AcademyController::class, 'leaderboard'])->name('lea
 
 // CVE Knowledge Base
 Route::get('/cve', [CveController::class, 'index'])->name('cve.index');
-Route::get('/cve/{slug}', [CveController::class, 'show'])->name('cve.show');
+Route::get('/cve/{cveId}', [CveController::class, 'show'])->where('cveId', '(?i:CVE)-\d{4}-\d{4,}')->name('cve.show');
 
 // Zero-JS Session Preferences (Bilingual EN/ID; Light-only theme)
 Route::post('/preferences/locale', [PreferenceController::class, 'setLocale'])->name('preferences.locale');
@@ -41,16 +40,6 @@ Route::middleware('auth')->group(function () {
 // 3. Owner Control Panel (Strictly Role: owner)
 Route::middleware(['auth', 'owner'])->prefix('owner')->name('owner.')->group(function () {
     Route::get('/', [OwnerDashboardController::class, 'index'])->name('dashboard');
-
-    // CVE CRUD + trickest/cve importer
-    Route::get('/cves', [CveManagementController::class, 'index'])->name('cves.index');
-    Route::get('/cves/create', [CveManagementController::class, 'create'])->name('cves.create');
-    Route::post('/cves', [CveManagementController::class, 'store'])->name('cves.store');
-    Route::post('/cves/import-trickest', [CveManagementController::class, 'importTrickest'])->name('cves.import');
-    Route::get('/cves/{cve}/edit', [CveManagementController::class, 'edit'])->name('cves.edit');
-    Route::put('/cves/{cve}', [CveManagementController::class, 'update'])->name('cves.update');
-    Route::post('/cves/{cve}/toggle-status', [CveManagementController::class, 'toggleStatus'])->name('cves.toggle');
-    Route::delete('/cves/{cve}', [CveManagementController::class, 'destroy'])->name('cves.destroy');
 
     // Categories CRUD
     Route::get('/categories', [CategoryLabController::class, 'categoriesIndex'])->name('categories.index');

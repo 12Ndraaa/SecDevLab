@@ -52,9 +52,9 @@
         </select>
         <select id="filter-difficulty" name="difficulty" aria-label="{{ __('academy.labs.difficulty_aria') }}">
             <option value="ALL" @selected($difficulty === 'ALL')>{{ __('academy.labs.all_levels') }} ({{ $totalLabs }})</option>
-            <option value="APPRENTICE" @selected($difficulty === 'APPRENTICE')>Apprentice ({{ $difficultyTotals['APPRENTICE'] ?? 0 }})</option>
-            <option value="PRACTITIONER" @selected($difficulty === 'PRACTITIONER')>Practitioner ({{ $difficultyTotals['PRACTITIONER'] ?? 0 }})</option>
-            <option value="EXPERT" @selected($difficulty === 'EXPERT')>Expert ({{ $difficultyTotals['EXPERT'] ?? 0 }})</option>
+            <option value="APPRENTICE" @selected($difficulty === 'APPRENTICE')>{{ __('academy.difficulty.APPRENTICE') }} ({{ $difficultyTotals['APPRENTICE'] ?? 0 }})</option>
+            <option value="PRACTITIONER" @selected($difficulty === 'PRACTITIONER')>{{ __('academy.difficulty.PRACTITIONER') }} ({{ $difficultyTotals['PRACTITIONER'] ?? 0 }})</option>
+            <option value="EXPERT" @selected($difficulty === 'EXPERT')>{{ __('academy.difficulty.EXPERT') }} ({{ $difficultyTotals['EXPERT'] ?? 0 }})</option>
         </select>
         <select id="filter-status" name="status" aria-label="{{ __('academy.labs.status_aria') }}">
             <option value="ALL" @selected($status === 'ALL')>{{ __('academy.labs.all_statuses') }}</option>

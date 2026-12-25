@@ -269,4 +269,5 @@ return [
     'The following technique works on Windows only:<br> [[C0]]' => 'Teknik berikut hanya bekerja di lingkungan Windows:<br> [[C0]]',
     'DNS lookup with data exfiltration' => 'Lookup DNS dengan eksfiltrasi data',
     'You can cause the database to perform a DNS lookup to an external domain containing the results of an injected query. To do this, you will need to use [[A0]]Burp Collaborator[[/A0]] to generate a unique Burp Collaborator subdomain that you will use in your attack, and then poll the Collaborator server to retrieve details of any DNS interactions, including the exfiltrated data.' => 'Database juga dapat dipaksa mengirimkan hasil kueri sisipan lewat subdomain DNS menuju [[A0]]server callback OAST[[/A0]] agar nilai datanya langsung terbaca di log DNS.',
+    'SQL injection examples' => 'Contoh SQL injection',
 ];

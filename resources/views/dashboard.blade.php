@@ -44,7 +44,7 @@
                         <li style="margin-bottom:10px">
                             <a href="{{ $sess->lab->href }}"><strong>{{ $sess->lab->localizedTitle() }}</strong></a>
                             <div class="vla-badge-row" style="margin-top:4px">
-                                <span class="{{ $sess->lab->difficulty_class }}">{{ $sess->lab->difficulty }}</span>
+                                <span class="{{ $sess->lab->difficulty_class }}">{{ $sess->lab->difficultyLabel() }}</span>
                                 <span class="vla-muted-sm">{{ $sess->solved_at?->translatedFormat('d M Y H:i') }}</span>
                             </div>
                         </li>
@@ -56,14 +56,14 @@
 
     <div class="vla-card">
         <h3>{{ __('academy.home.hot_cves') }}</h3>
+        @if ($recentCves === [])
+            <p class="vla-muted-sm">{{ __('academy.cve.unavailable') }}</p>
+        @endif
         <ul style="padding-left:18px;margin:0">
             @foreach ($recentCves as $cve)
-                <li style="margin-bottom:10px">
-                    <span class="vla-badge {{ $cve->severityBadgeClass() }}">{{ $cve->cve_id }}</span>
-                    <a href="/cve/{{ $cve->slug }}"><strong>{{ \Illuminate\Support\Str::limit($cve->title, 70) }}</strong></a>
-                    @if ($cve->category)
-                        <div class="vla-muted-sm">{{ $cve->category->localizedTitle() }}</div>
-                    @endif
+                <li style="margin-bottom:10px;overflow-wrap:anywhere">
+                    <span class="vla-badge vla-badge--orange">{{ $cve['cve_id'] }}</span>
+                    <a href="/cve/{{ $cve['cve_id'] }}"><strong>{{ $cve['title'] }}</strong></a>
                 </li>
             @endforeach
         </ul>

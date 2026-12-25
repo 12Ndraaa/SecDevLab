@@ -10,7 +10,6 @@
 /node_modules
 /vendor
 /storage/*.key
-/storage/app/cve-repo
 /storage/logs/*
 !/storage/logs/.gitignore
 /storage/framework/cache/data/*

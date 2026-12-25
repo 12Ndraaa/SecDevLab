@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\CveArticle;
 use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\LabUploadedFile;
@@ -75,16 +74,6 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $session->solved = true;
         $session->save();
 
-        $cve = CveArticle::create([
-            'cve_id' => 'CVE-2026-77777',
-            'slug' => 'cve-2026-77777',
-            'cve_year' => 2026,
-            'title' => 'Legacy Author Preserved CVE',
-            'severity' => 'HIGH',
-            'status' => 'published',
-            'author_id' => $legacyOwner->id,
-        ]);
-
         $this->seed(UserSeeder::class);
 
         $this->assertNull(User::where('email', 'owner@vulnlab.local')->first());
@@ -99,7 +88,6 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $this->assertTrue(Hash::check('owner12345', $migratedOwner->password));
         $this->assertTrue(Hash::check('user12345', $migratedUser->password));
         $this->assertTrue(LabSession::where('user_id', $migratedUser->id)->where('lab_id', $lab->id)->where('solved', true)->exists());
-        $this->assertSame($migratedOwner->id, $cve->fresh()->author_id);
 
         // Case 2: Both legacy @vulnlab.local and new @secdevlab.local exist with overlapping & distinct sessions/files
         $secondLab = Lab::where('id', '!=', $lab->id)->orderBy('sort_order')->firstOrFail();

@@ -18,7 +18,7 @@ class CategoryLabController extends Controller
     public function categoriesIndex(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
-        $query = Category::withCount(['labs', 'cveArticles'])->orderBy('sort_order');
+        $query = Category::withCount('labs')->orderBy('sort_order');
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('id', 'like', '%'.$search.'%')

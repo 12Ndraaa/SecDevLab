@@ -155,14 +155,14 @@
     </div>
 @endforeach
 
-@if (isset($relatedCves) && $relatedCves->isNotEmpty())
+@if ($relatedCves !== [])
     <div class="highlightedarea" style="margin-top:24px">
         <h4 style="margin-bottom:10px">{{ __('academy.cve.title') }} ({{ $category->localizedTitle() }})</h4>
         <ul style="margin:0;padding-left:18px">
             @foreach ($relatedCves as $cve)
-                <li style="margin-bottom:6px">
-                    <span class="vla-badge {{ $cve->severityBadgeClass() }}">{{ $cve->cve_id }}</span>
-                    <a href="/cve/{{ $cve->slug }}">{{ $cve->title }}</a>
+                <li style="margin-bottom:6px;overflow-wrap:anywhere">
+                    <span class="vla-badge {{ \App\Services\PublicCveService::severityBadgeClass($cve['severity']) }}">{{ $cve['cve_id'] }}</span>
+                    <a href="/cve/{{ $cve['cve_id'] }}">{{ $cve['title'] }}</a>
                 </li>
             @endforeach
         </ul>

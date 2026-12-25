@@ -404,8 +404,9 @@ class PageLocalization
 
                 continue;
             }
-            $norm = str_replace(['&#x27;', '&#39;', '&rsquo;'], "'", $trimmed);
-            $out[] = $dict[$norm] ?? $dict[$trimmed] ?? $trimmed;
+            // @section('title', ...) is already escaped, while dictionary keys are plain text.
+            $plain = str_replace("\u{2019}", "'", html_entity_decode($trimmed, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $out[] = isset($dict[$plain]) ? e($dict[$plain], false) : $trimmed;
         }
 
         return implode(' | ', $out);

@@ -63,9 +63,9 @@
                     <td><span class="vla-role-pill {{ $row['role'] === 'owner' ? 'vla-role-pill--owner' : 'vla-role-pill--user' }}">{{ strtoupper($row['role'] === 'owner' ? __('academy.common.role_owner') : __('academy.common.role_user')) }}</span></td>
                     <td class="vla-mono"><strong>{{ $row['solved_total'] }}</strong></td>
                     <td>
-                        <span class="label-light-green-small">A: {{ $row['apprentice'] }}</span>
-                        <span class="label-light-blue-small">P: {{ $row['practitioner'] }}</span>
-                        <span class="label-purple-small">E: {{ $row['expert'] }}</span>
+                        <span class="label-light-green-small">{{ mb_substr(__('academy.difficulty.APPRENTICE'), 0, 1) }}: {{ $row['apprentice'] }}</span>
+                        <span class="label-light-blue-small">{{ mb_substr(__('academy.difficulty.PRACTITIONER'), 0, 1) }}: {{ $row['practitioner'] }}</span>
+                        <span class="label-purple-small">{{ mb_substr(__('academy.difficulty.EXPERT'), 0, 1) }}: {{ $row['expert'] }}</span>
                     </td>
                     <td><span class="vla-badge vla-badge--accent vla-mono">{{ $row['points'] }} {{ __('academy.common.pts') }}</span></td>
                     <td class="vla-muted-sm">{{ $row['last_solved_at'] ? $row['last_solved_at']->translatedFormat('d M Y H:i') : '-' }}</td>

@@ -73,7 +73,7 @@
             <p cms-metadescription="">
                 OS command injection is also known as shell injection. It allows an attacker to execute operating system (OS) commands on the server that is running an application, and typically fully compromise the application and its data. Often, an attacker can leverage an OS command injection vulnerability to compromise other parts of the hosting infrastructure, and exploit trust relationships to pivot the attack to other systems within the organization.
             </p>
-        </div><div class="youtube-wrapper text-center"><iframe src="https://www.youtube.com/embed/8PDDjCW5XWw?origin=https://portswigger.net&rel=0" allowfullscreen=""></iframe></div><h2 id="injecting-os-commands" chunk-id="C8EBDDF478D0E5C2C9C015F094C08018">Injecting OS commands</h2><p>
+        </div><h2 id="injecting-os-commands" chunk-id="C8EBDDF478D0E5C2C9C015F094C08018">Injecting OS commands</h2><p>
             In this example, a shopping application lets the user view whether an item is in stock in a particular store. This information is accessed via a URL:
         </p><code class="code-scrollable">https://insecure-website.com/stockStatus?productID=381&amp;storeID=29</code><p>
             To provide the stock information, the application must query various legacy systems. For historical reasons, the functionality is implemented by calling out to a shell command with the product and store IDs as arguments:

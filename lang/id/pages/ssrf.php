@@ -85,4 +85,5 @@ return [
 
     // url-validation-bypass-cheat-sheet
     'This cheat sheet contains payloads for bypassing URL validation. These wordlists are useful for attacks such as [[A0]]server-side request forgery[[/A0]], [[A1]]CORS misconfigurations[[/A1]], and [[A2]]open redirection[[/A2]].' => 'Contekan ini berisi daftar payload untuk melewati validasi URL, yang berguna untuk serangan seperti [[A0]]server-side request forgery[[/A0]], [[A1]]kesalahan konfigurasi CORS[[/A1]], dan [[A2]]open redirection[[/A2]].',
+    'How to find and exploit blind SSRF vulnerabilities' => 'Cara menemukan dan mengeksploitasi blind SSRF',
 ];

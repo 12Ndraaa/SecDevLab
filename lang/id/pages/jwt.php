@@ -164,4 +164,5 @@ return [
     'To identify the correct key, use Burp Repeater to send a request containing each of the forged JWTs. Only one of these will be accepted by the server. You can then use the matching key to construct an algorithm confusion attack.' => 'Uji tiap JWT kandidat ke server; hanya satu yang akan diterima, dan kunci itulah yang dapat dipakai untuk eksploitasi penuh.',
     'For more information on how this process works, and details of how to use the standard [[C0]] tool, please refer to the documentation provided in the [[A0]]repository[[/A0]].' => 'Lihat dokumentasi [[A0]]repositori[[/A0]] untuk rincian cara kerja [[C0]].',
     'For more labs, check out the rest of our topic on JWT attacks.' => 'Jelajahi lab lainnya pada topik serangan JWT.',
+    'How do algorithm confusion vulnerabilities arise?' => 'Bagaimana kerentanan algorithm confusion muncul?',
 ];

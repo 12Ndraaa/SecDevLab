@@ -162,34 +162,35 @@
     @if (str_contains($lab->href, 'unpredictable-url'))
         <!-- Admin panel endpoint: {{ $basePath }}/{{ $session->unpredictableAdminSubRoute() }} -->
     @endif
+    @php($onLanding = $activeView === $defaultLandingView && rtrim(request()->getPathInfo(), '/') === rtrim((string) parse_url($basePath, PHP_URL_PATH), '/'))
     <nav class="lw-subnav" aria-label="{{ __('academy.workbench.nav_aria') }}">
         <div class="lw-subnav__links">
-            <a href="{{ $basePath !== '' ? $basePath : '/' }}" class="{{ $activeView === $defaultLandingView ? 'is-active' : '' }}">{{ __('academy.workbench.nav_home') }}</a>
+            <a href="{{ $basePath !== '' ? $basePath : '/' }}" class="{{ $onLanding ? 'is-active' : '' }}">{{ __('academy.workbench.nav_home') }}</a>
             @if ($archetype === 'storefront' || !empty($profile['hasCategoryFilter']) || !empty($profile['hasStockCheck']))
-                <a href="{{ $basePath }}/shop" class="{{ $activeView === 'shop' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_storefront') }}</a>
+                <a href="{{ $basePath }}/shop" class="{{ ! $onLanding && $activeView === 'shop' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_storefront') }}</a>
             @endif
             @if ($defaultLandingView === 'blog' || (!empty($profile['hasComments']) && $archetype !== 'editorial'))
-                <a href="{{ $basePath }}/blog" class="{{ in_array($activeView, ['blog', 'post'], true) ? 'is-active' : '' }}">Blog</a>
+                <a href="{{ $basePath }}/blog" class="{{ ! $onLanding && in_array($activeView, ['blog', 'post'], true) ? 'is-active' : '' }}">Blog</a>
             @endif
             @if ($archetype === 'http-inspector' && $defaultLandingView !== 'http-inspector')
-                <a href="{{ $basePath }}/inspector" class="{{ $activeView === 'http-inspector' ? 'is-active' : '' }}">HTTP Inspector</a>
+                <a href="{{ $basePath }}/inspector" class="{{ ! $onLanding && $activeView === 'http-inspector' ? 'is-active' : '' }}">HTTP Inspector</a>
             @endif
             @if (!empty($profile['hasLiveChat']))
-                <a href="{{ $basePath }}/chat" class="{{ $activeView === 'chat' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_live_chat') }}</a>
+                <a href="{{ $basePath }}/chat" class="{{ ! $onLanding && $activeView === 'chat' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_live_chat') }}</a>
             @endif
             @if (!empty($profile['hasAdminPanel']) && ($session->isAdminUnlocked() || str_contains($cookieHeader, 'Admin=true')))
-                <a href="{{ $basePath }}/{{ $adminRouteSegment }}" class="{{ $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
+                <a href="{{ $basePath }}/{{ $adminRouteSegment }}" class="{{ ! $onLanding && $activeView === 'admin' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_admin_panel') }}</a>
             @endif
             @if (!empty($profile['hasMyAccount']))
-                <a href="{{ $basePath }}/my-account" class="{{ in_array($activeView, ['my-account', 'login', 'account', 'media-portal'], true) ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_account') }}</a>
+                <a href="{{ $basePath }}/my-account" class="{{ ! $onLanding && in_array($activeView, ['my-account', 'login', 'account', 'media-portal'], true) ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_account') }}</a>
             @endif
             @if (!empty($profile['hasCart']))
-                <a href="{{ $basePath }}/cart" class="{{ $activeView === 'cart' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_cart') }}</a>
+                <a href="{{ $basePath }}/cart" class="{{ ! $onLanding && $activeView === 'cart' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_my_cart') }}</a>
             @endif
             @if ($lab->category_id === 'graphql-api-vulnerabilities')
-                <a href="{{ $basePath }}/graphql" class="{{ $activeView === 'graphql' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_graphql') }}</a>
+                <a href="{{ $basePath }}/graphql" class="{{ ! $onLanding && $activeView === 'graphql' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_graphql') }}</a>
             @elseif ($lab->category_id === 'api-testing')
-                <a href="{{ $basePath }}/api" class="{{ $activeView === 'api-explorer' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_api') }}</a>
+                <a href="{{ $basePath }}/api" class="{{ ! $onLanding && $activeView === 'api-explorer' ? 'is-active' : '' }}">{{ __('academy.workbench.nav_api') }}</a>
             @endif
         </div>
         <div class="lw-muted lw-mono" style="font-size:0.78rem">

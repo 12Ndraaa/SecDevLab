@@ -142,7 +142,7 @@
             In some situations, an attacker can escalate a SQL injection attack to compromise the underlying server or other back-end infrastructure. It can also enable them to perform denial-of-service attacks.
         </p>
     </div>
-</div><div class="youtube-wrapper text-center"><iframe src="https://www.youtube.com/embed/wX6tszfgYp4?origin=https://portswigger.net&rel=0" allowfullscreen=""></iframe></div><h2 id="what-is-the-impact-of-a-successful-sql-injection-attack">What is the impact of a successful SQL injection attack?</h2><p>
+</div><h2 id="what-is-the-impact-of-a-successful-sql-injection-attack">What is the impact of a successful SQL injection attack?</h2><p>
     A successful SQL injection attack can result in unauthorized access to sensitive data, such as:
 </p><ul>
     <li>

@@ -2,15 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\CveArticle;
-use App\Services\TrickestCveImporter;
 use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
-use Database\Seeders\CveSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
-use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -22,7 +18,7 @@ class RailwayDeploymentReadinessTest extends TestCase
     {
         parent::setUp();
         WidgetRenderer::clearRuntimeCache();
-        $this->seed([UserSeeder::class, CatalogSeeder::class, CveSeeder::class]);
+        $this->seed([UserSeeder::class, CatalogSeeder::class]);
     }
 
     public function test_healthcheck_endpoint_returns_ok_even_with_forced_https_and_railway_host(): void
@@ -42,19 +38,7 @@ class RailwayDeploymentReadinessTest extends TestCase
 
     public function test_reverse_proxy_https_headers_produce_https_pagination_redirects_and_secure_cookies(): void
     {
-        // Seed 2 extra published CVEs so /cve paginates (> 15 per page)
-        for ($i = 1; $i <= 2; $i++) {
-            CveArticle::create([
-                'cve_id' => "CVE-2026-9000{$i}",
-                'slug' => "cve-2026-9000{$i}",
-                'cve_year' => 2026,
-                'title' => "Proxy Pagination Test CVE {$i}",
-                'cvss_score' => 7.5,
-                'severity' => 'HIGH',
-                'status' => 'published',
-                'published_at' => now(),
-            ]);
-        }
+        $this->fakeCveApis();
 
         // Simulate Nginx listening on port 8080 behind Railway TLS edge proxy (without X-Forwarded-Port)
         $proxyHeaders = [
@@ -101,135 +85,11 @@ class RailwayDeploymentReadinessTest extends TestCase
             $expectedBase = preg_replace('#^http://#i', 'https://', rtrim((string) config('app.url'), '/'));
             $this->assertSame($expectedBase.'/cve', url('/cve'));
 
-            for ($i = 1; $i <= 2; $i++) {
-                CveArticle::create([
-                    'cve_id' => "CVE-2026-9100{$i}",
-                    'slug' => "cve-2026-9100{$i}",
-                    'cve_year' => 2026,
-                    'title' => "Forced HTTPS Test CVE {$i}",
-                    'cvss_score' => 7.0,
-                    'severity' => 'HIGH',
-                    'status' => 'published',
-                    'published_at' => now(),
-                ]);
-            }
-
+            $this->fakeCveApis();
             $html = $this->get('/cve')->assertOk()->getContent();
             $this->assertStringContainsString($expectedBase.'/cve?page=2', $html);
         } finally {
             URL::forceScheme(null);
-        }
-    }
-
-    public function test_sync_trickest_only_if_count_lte_runs_at_15_and_skips_above_15(): void
-    {
-        $this->assertSame(15, CveArticle::count());
-
-        $tmpDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'trickest_threshold_'.uniqid();
-        @mkdir($tmpDir.DIRECTORY_SEPARATOR.'2025', 0775, true);
-        file_put_contents($tmpDir.DIRECTORY_SEPARATOR.'2025'.DIRECTORY_SEPARATOR.'CVE-2025-95001.md', <<<'MD'
-### [CVE-2025-95001](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-95001)
-![](https://img.shields.io/static/v1?label=Product&message=ThresholdApp&color=blue)
-![](https://img.shields.io/static/v1?label=Vulnerability&message=SQL_Injection&color=blue)
-
-### Description
-SQL injection vulnerability in ThresholdApp.
-MD);
-
-        try {
-            // Invalid thresholds (non-numeric, float, negative) fail cleanly with INVALID status
-            foreach (['not-a-number', '15.5', '-1'] as $invalidThreshold) {
-                $this->artisan('cve:sync-trickest', [
-                    '--only-if-count-lte' => $invalidThreshold,
-                ])->assertExitCode(Command::INVALID);
-            }
-
-            // Threshold 0 skips cleanly when 15 rows exist
-            $this->artisan('cve:sync-trickest', [
-                '--only-if-count-lte' => '0',
-                '--path' => $tmpDir.DIRECTORY_SEPARATOR.'must-not-run',
-            ])->assertExitCode(0);
-
-            // At 15 rows (<= 15), sync executes and imports the fixture CVE
-            $this->artisan('cve:sync-trickest', [
-                '--years' => '2025',
-                '--limit' => 300,
-                '--no-clone' => true,
-                '--path' => $tmpDir,
-                '--only-if-count-lte' => '15',
-            ])->assertExitCode(0);
-
-            $this->assertSame(16, CveArticle::count());
-            $this->assertDatabaseHas('cve_articles', ['cve_id' => 'CVE-2025-95001']);
-
-            // Now count is 16 (> 15): subsequent run skips immediately without cloning or touching missing path
-            $this->artisan('cve:sync-trickest', [
-                '--years' => '2025',
-                '--limit' => 300,
-                '--path' => $tmpDir.DIRECTORY_SEPARATOR.'nonexistent-dir-must-not-be-read',
-                '--only-if-count-lte' => '15',
-            ])->assertExitCode(0);
-
-            $this->assertSame(16, CveArticle::count());
-        } finally {
-            @unlink($tmpDir.DIRECTORY_SEPARATOR.'2025'.DIRECTORY_SEPARATOR.'CVE-2025-95001.md');
-            @rmdir($tmpDir.DIRECTORY_SEPARATOR.'2025');
-            @rmdir($tmpDir);
-        }
-    }
-
-    public function test_trickest_sparse_clone_handles_lock_contention_and_broken_dir_recovery(): void
-    {
-        $importer = app(TrickestCveImporter::class);
-        $baseTmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'trickest_git_test_'.uniqid();
-        $cloneDir = $baseTmp.DIRECTORY_SEPARATOR.'clone';
-        @mkdir($cloneDir.DIRECTORY_SEPARATOR.'.git', 0775, true);
-        file_put_contents($cloneDir.DIRECTORY_SEPARATOR.'stale-file.txt', 'partial-transfer');
-
-        $lockKey = md5(str_replace('\\', '/', rtrim($cloneDir, '/\\')));
-        $lockPath = sys_get_temp_dir().DIRECTORY_SEPARATOR."secdevlab-trickest-clone-{$lockKey}.lock";
-
-        try {
-            // 1. Concurrent lock contention returns ok=false without wiping or mutating target directory
-            $lockHandle = fopen($lockPath, 'c+');
-            $this->assertNotFalse($lockHandle);
-            $this->assertTrue(flock($lockHandle, LOCK_EX | LOCK_NB));
-            try {
-                $lockedRes = $importer->sparseCloneOrUpdate([2025], $cloneDir, 'http://127.0.0.1:1/nonexistent.git');
-                $this->assertFalse($lockedRes['ok']);
-                $this->assertStringContainsString('already in progress', $lockedRes['message']);
-                $this->assertFileExists($cloneDir.DIRECTORY_SEPARATOR.'stale-file.txt');
-            } finally {
-                flock($lockHandle, LOCK_UN);
-                fclose($lockHandle);
-            }
-
-            // 2. Broken partial directory without .git/HEAD is cleaned before attempting fresh clone
-            $res = $importer->sparseCloneOrUpdate([2025], $cloneDir, 'http://127.0.0.1:1/nonexistent.git');
-            $this->assertFalse($res['ok']);
-            $this->assertStringNotContainsString('already exists and is not an empty directory', $res['message']);
-            $this->assertFileDoesNotExist($cloneDir.DIRECTORY_SEPARATOR.'stale-file.txt');
-        } finally {
-            @unlink($lockPath);
-            $deleteTree = static function (string $path) use (&$deleteTree): void {
-                if (! is_dir($path)) {
-                    return;
-                }
-                foreach (scandir($path) ?: [] as $entry) {
-                    if ($entry === '.' || $entry === '..') {
-                        continue;
-                    }
-                    $full = $path.DIRECTORY_SEPARATOR.$entry;
-                    if (is_dir($full)) {
-                        $deleteTree($full);
-                    } else {
-                        @chmod($full, 0666);
-                        @unlink($full);
-                    }
-                }
-                @rmdir($path);
-            };
-            $deleteTree($baseTmp);
         }
     }
 
@@ -278,10 +138,7 @@ MD);
         $this->assertStringContainsString('php artisan db:wait', $startSh);
         $this->assertStringContainsString('php artisan migrate --force', $startSh);
         $this->assertStringContainsString('php artisan db:seed --force', $startSh);
-        $this->assertStringContainsString('cve:sync-trickest', $startSh);
-        $this->assertStringContainsString('--years=2024,2025,2026', $startSh);
-        $this->assertStringContainsString('--limit=300', $startSh);
-        $this->assertStringContainsString('--only-if-count-lte=15', $startSh);
+        $this->assertStringNotContainsString('trickest', $startSh);
 
         $nginxTpl = (string) file_get_contents(base_path('docker/nginx.conf.template'));
         $this->assertStringContainsString('location = /index.php', $nginxTpl);

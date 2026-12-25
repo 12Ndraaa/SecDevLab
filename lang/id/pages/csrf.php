@@ -190,4 +190,6 @@ return [
     'Be wary of cross-origin, same-site attacks' => 'Waspadai serangan cross-origin tetapi same-site',
     'Although properly configured SameSite restrictions provide good protection from cross-site attacks, it\'s vital to understand that they are completely powerless against cross-origin, same-site attacks.' => 'Ingatlah bahwa SameSite tidak melindungi terhadap serangan yang berasal dari subdomain berbeda di dalam site induk yang sama.',
     'If possible, we recommend isolating insecure content, such as user-uploaded files, on a separate site from any sensitive functionality or data. When testing a site, be sure to thoroughly audit all of the available attack surface belonging to the same site, including any of its sibling domains.' => 'Pisahkan konten unggahan pengguna atau fitur berisiko pada site induk terpisah (berbeda eTLD+1) dan selalu audit seluruh subdomain saudara di lingkup organisasi Anda.',
+    'Validation of CSRF token depends on request method' => 'Validasi token CSRF bergantung pada metode permintaan',
+    'Validation of CSRF token depends on token being present' => 'Validasi token CSRF bergantung pada keberadaan token',
 ];

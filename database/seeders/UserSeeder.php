@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\CveArticle;
 use App\Models\LabSession;
 use App\Models\LabUploadedFile;
 use App\Models\User;
@@ -45,8 +44,6 @@ class UserSeeder extends Seeder
                 $account = $legacy;
                 $legacy = null;
             } elseif ($account && $legacy && $legacy->id !== $account->id) {
-                CveArticle::where('author_id', $legacy->id)->update(['author_id' => $account->id]);
-
                 $accountSessionsByLab = [];
                 foreach (LabSession::where('user_id', $account->id)->get() as $sess) {
                     $accountSessionsByLab[strtolower((string) $sess->lab_id)] = $sess;

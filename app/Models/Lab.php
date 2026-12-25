@@ -79,9 +79,9 @@ class Lab extends Model
         return $this->hasMany(LabSession::class, 'lab_id', 'id');
     }
 
-    public function cveArticles(): HasMany
+    public function difficultyLabel(): string
     {
-        return $this->hasMany(CveArticle::class, 'lab_id', 'id');
+        return mb_strtoupper(__('academy.difficulty.'.$this->difficulty));
     }
 
     public function levelDisplayClass(): string

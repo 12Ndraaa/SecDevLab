@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\CveArticle;
 use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\User;
@@ -11,6 +10,7 @@ use App\Services\LabArchetypeResolver;
 use App\Services\LabTriggerService;
 use App\Services\LabUrlService;
 use App\Services\PageLocalization;
+use App\Services\PublicCveService;
 use App\Services\WidgetRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,11 +22,10 @@ use Illuminate\View\View;
 
 class AcademyController extends Controller
 {
-    public function landing(): View
+    public function landing(PublicCveService $cves): View
     {
         $categoriesCount = Category::count();
         $labsCount = Lab::count();
-        $cvesCount = CveArticle::published()->count();
         $learnersCount = User::count();
 
         $featuredCategories = Category::withCount('labs')
@@ -34,23 +33,18 @@ class AcademyController extends Controller
             ->limit(6)
             ->get();
 
-        $hotCves = CveArticle::published()
-            ->with(['category:id,title', 'lab:id,category_id,title,href'])
-            ->orderByDesc('is_hot')
-            ->orderByDesc('cve_year')
-            ->orderByDesc('cvss_score')
-            ->limit(4)
-            ->get();
+        $exploited = $cves->latestExploited(4);
 
         $topLeaders = $this->computeLeaderboard()->take(5)->values();
 
         return view('home', [
             'categoriesCount' => $categoriesCount,
             'labsCount' => $labsCount,
-            'cvesCount' => $cvesCount,
+            'cvesCount' => $exploited['total'],
             'learnersCount' => $learnersCount,
             'featuredCategories' => $featuredCategories,
-            'hotCves' => $hotCves,
+            'hotCves' => $exploited['items'],
+            'cveCategories' => Category::findMany(array_filter(array_column($exploited['items'], 'category_id')))->keyBy('id'),
             'topLeaders' => $topLeaders,
         ]);
     }
@@ -147,7 +141,7 @@ class AcademyController extends Controller
         ]);
     }
 
-    public function dashboard(): View
+    public function dashboard(PublicCveService $cves): View
     {
         /** @var User|null $user */
         $user = Auth::user();
@@ -195,20 +189,13 @@ class AcademyController extends Controller
             }
         }
 
-        $recentCves = CveArticle::published()
-            ->with('category:id,title')
-            ->orderByDesc('is_hot')
-            ->orderByDesc('published_at')
-            ->limit(4)
-            ->get();
-
         return view('dashboard', [
             'user' => $user,
             'categoryStats' => $categoryStats,
             'recentSolves' => $recentSolves,
             'points' => $points,
             'userRank' => $userRank,
-            'recentCves' => $recentCves,
+            'recentCves' => $cves->latestExploited(4)['items'],
         ]);
     }
 
@@ -507,6 +494,11 @@ class AcademyController extends Controller
             }
             $rendered = $this->sanitizeAcademyHtml($rendered);
 
+            // Credits, the handbook and learner interviews name the original academy as a fact, so they keep it.
+            if (preg_match('/__(credits|web-application-hackers-handbook|andres-rauschecker|johnny-villarreal|kamil-vavra)/', $matchedView) !== 1) {
+                $rendered = $this->replaceLegacyBrand($rendered);
+            }
+
             return response($rendered, 200, ['Content-Type' => 'text/html; charset=utf-8']);
         }
 
@@ -519,17 +511,10 @@ class AcademyController extends Controller
             if ($dynamicCategory) {
                 $user = Auth::user();
                 $solvedMap = $user ? $user->solvedLabIdMap() : [];
-                $relatedCves = CveArticle::published()
-                    ->where('category_id', $dynamicCategory->id)
-                    ->orderByDesc('is_hot')
-                    ->orderByDesc('cvss_score')
-                    ->limit(6)
-                    ->get();
-
                 return view('category-topic', [
                     'category' => $dynamicCategory,
                     'solvedMap' => $solvedMap,
-                    'relatedCves' => $relatedCves,
+                    'relatedCves' => app(PublicCveService::class)->forCategory($dynamicCategory->id),
                 ]);
             }
         }
@@ -549,7 +534,7 @@ class AcademyController extends Controller
             '',
             $rawDescriptionHtml
         ) ?? $rawDescriptionHtml;
-        $cleanDescriptionHtml = $this->sanitizeAcademyHtml($cleanDescriptionHtml);
+        $cleanDescriptionHtml = $this->replaceLegacyBrand($this->sanitizeAcademyHtml($cleanDescriptionHtml));
 
         $hintSections = [];
         $otherSections = [];
@@ -617,16 +602,6 @@ class AcademyController extends Controller
         }
         $breadcrumbs[] = ['href' => $lab->href, 'name' => __('academy.labs.breadcrumb_lab')];
 
-        $relatedCves = CveArticle::published()
-            ->where(function ($q) use ($lab, $category) {
-                $q->where('lab_id', $lab->id)
-                    ->orWhere('category_id', $category->id);
-            })
-            ->orderByDesc('is_hot')
-            ->orderByDesc('cvss_score')
-            ->limit(4)
-            ->get();
-
         $activeSession = $user
             ? LabSession::where('user_id', $user->id)->where('lab_id', strtolower($lab->id))->first()
             : null;
@@ -684,7 +659,7 @@ class AcademyController extends Controller
             'otherSections' => $otherSections,
             'topicAsideHtml' => $topicAsideHtml,
             'breadcrumbs' => $breadcrumbs,
-            'relatedCves' => $relatedCves,
+            'relatedCves' => app(PublicCveService::class)->forCategory($category->id),
         ]);
     }
 
@@ -692,12 +667,17 @@ class AcademyController extends Controller
     {
         $trimmed = trim($bodyHtml);
         $trimmed = preg_replace('/<iframe(?![^>]*\bloading=)/i', '<iframe loading="lazy"', $trimmed) ?? $trimmed;
-        $trimmed = $this->sanitizeAcademyHtml($trimmed);
+        $trimmed = $this->replaceLegacyBrand($this->sanitizeAcademyHtml($trimmed));
         if (str_starts_with($trimmed, '<div class="content">')) {
             return $trimmed;
         }
 
         return '<div class="content">'.$trimmed.'</div>';
+    }
+
+    private function replaceLegacyBrand(string $html): string
+    {
+        return preg_replace('/\b(?:the\s+)?Web Security Academy\b|Akademi Keamanan Web/i', e((string) (config('app.name') ?: 'SecDevLab')), $html) ?? $html;
     }
 
     private function sanitizeAcademyHtml(string $html): string

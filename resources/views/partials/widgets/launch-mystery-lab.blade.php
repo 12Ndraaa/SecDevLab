@@ -5,9 +5,9 @@
                 <label for="mystery-level"><strong>{{ __('academy.widgets.mystery_level') }}</strong></label>
                 <select id="mystery-level" class="form-select level" name="level">
                     <option value="ANY">{{ __('academy.widgets.mystery_any') }}</option>
-                    <option value="APPRENTICE">Apprentice</option>
-                    <option value="PRACTITIONER" selected>Practitioner</option>
-                    <option value="EXPERT">Expert</option>
+                    <option value="APPRENTICE">{{ __('academy.difficulty.APPRENTICE') }}</option>
+                    <option value="PRACTITIONER" selected>{{ __('academy.difficulty.PRACTITIONER') }}</option>
+                    <option value="EXPERT">{{ __('academy.difficulty.EXPERT') }}</option>
                 </select>
             </div>
             <div class="vla-field">

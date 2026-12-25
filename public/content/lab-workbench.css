@@ -214,6 +214,7 @@ code {
   border: 1px solid var(--lw-inline-code-border);
   border-radius: 5px;
   padding: 1px 5px;
+  overflow-wrap: anywhere;
   font-size: 0.85em;
 }
 

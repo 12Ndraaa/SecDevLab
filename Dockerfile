@@ -51,7 +51,6 @@ COPY . .
 
 RUN rm -f bootstrap/cache/*.php \
     && mkdir -p \
-        storage/app/cve-repo \
         storage/app/private \
         storage/app/public \
         storage/framework/cache/data \

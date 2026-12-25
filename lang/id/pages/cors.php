@@ -129,4 +129,5 @@ return [
     'CORS does not provide protection against cross-site request forgery (CSRF) attacks, this is a common misconception.' => 'Anggapan bahwa CORS otomatis melindungi dari CSRF adalah keliru.',
     'CORS is a controlled relaxation of the same-origin policy, so poorly configured CORS may actually increase the possibility of CSRF attacks or exacerbate their impact.' => 'CORS justru melonggarkan SOP, sehingga konfigurasi yang lemah memperburuk risiko pencurian data, sementara aksi CSRF sederhana tetap bisa dijalankan browser.',
     'There are various ways to perform CSRF attacks without using CORS, including simple HTML forms and cross-domain resource includes.' => 'Banyak serangan CSRF tidak memerlukan izin CORS sama sekali karena cukup memakai pengiriman form HTML atau permintaan navigasi biasa.',
+    'Relaxation of the same-origin policy' => 'Pelonggaran same-origin policy',
 ];

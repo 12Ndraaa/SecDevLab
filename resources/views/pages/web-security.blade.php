@@ -97,7 +97,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                 </span>
                 <h3>{{ $isId ? 'Jalur Belajar Terarah' : 'Structured Learning Paths' }}</h3>
-                <p>{{ $isId ? 'Ikuti urutan modul bertahap mulai dari tingkat Apprentice hingga skenario eksploitasi lanjutan.' : 'Follow step-by-step pathways organized by vulnerability topic and difficulty tier from Apprentice upward.' }}</p>
+                <p>{{ $isId ? 'Ikuti urutan modul bertahap mulai dari tingkat Pemula hingga skenario eksploitasi lanjutan.' : 'Follow step-by-step pathways organized by vulnerability topic and difficulty tier from Apprentice upward.' }}</p>
                 <span class="sdl-card__footer">{{ $isId ? 'Pilih jalur belajar' : 'View learning paths' }} &rarr;</span>
             </a>
 

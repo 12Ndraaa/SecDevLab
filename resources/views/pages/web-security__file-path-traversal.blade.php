@@ -76,7 +76,7 @@
     <p>
         In some cases, an attacker might be able to write to arbitrary files on the server, allowing them to modify application data or behavior, and ultimately take full control of the server.
     </p>
-</div><div class="youtube-wrapper text-center"><iframe src="https://www.youtube.com/embed/NQwUDLMOrHo?origin=https://portswigger.net&rel=0" allowfullscreen=""></iframe></div><h2 id="reading-arbitrary-files-via-path-traversal" chunk-id="324F4AEC72719F69A7101B3FD47F7FC2">Reading arbitrary files via path traversal</h2><p>
+</div><h2 id="reading-arbitrary-files-via-path-traversal" chunk-id="324F4AEC72719F69A7101B3FD47F7FC2">Reading arbitrary files via path traversal</h2><p>
     Imagine a shopping application that displays images of items for sale. This might load an image using the following HTML:
 </p><code class="code-scrollable">&lt;img src=&quot;/loadImage?filename=218.png&quot;&gt;</code><p>
     The <code>loadImage</code> URL takes a <code>filename</code> parameter and returns the contents of the specified file. The image files are stored on disk in the location <code>/var/www/images/</code>. To return an image, the application appends the requested filename to this base directory and uses a filesystem API to read the contents of the file. In other words, the application reads from the following file path:

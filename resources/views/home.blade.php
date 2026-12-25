@@ -66,7 +66,7 @@
         <div class="vla-stat-box__label">{{ __('academy.home.stat_labs') }}</div>
     </div>
     <div class="vla-stat-box">
-        <div class="vla-stat-box__num">{{ $cvesCount }}</div>
+        <div class="vla-stat-box__num">{{ $cvesCount ?: '-' }}</div>
         <div class="vla-stat-box__label">{{ __('academy.home.stat_cves') }}</div>
     </div>
     <div class="vla-stat-box">
@@ -95,35 +95,17 @@
     @endforeach
 </div>
 
+@if ($hotCves !== [])
 <div class="vla-section-head">
     <h2>{{ __('academy.home.hot_cves') }}</h2>
-    <a href="/cve" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.home.view_all_cves') }}</a>
+    <a href="/cve?hot=1" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.home.view_all_cves') }}</a>
 </div>
 <div class="vla-grid vla-grid--2">
-    @forelse ($hotCves as $cve)
-        <article class="vla-card vla-card--compact vla-card-hover">
-            <div class="vla-badge-row" style="margin-bottom:10px">
-                <span class="vla-badge {{ $cve->severityBadgeClass() }}">{{ $cve->severity }} {{ $cve->cvss_score ? '('.number_format($cve->cvss_score, 1).')' : '' }}</span>
-                @if ($cve->is_hot)
-                    <span class="vla-badge vla-badge--orange">{{ __('academy.cve.hot_badge') }}</span>
-                @endif
-                <span class="vla-mono-chip">{{ $cve->cve_id }}</span>
-            </div>
-            <h3 style="margin-bottom:8px;font-size:1.05rem"><a href="/cve/{{ $cve->slug }}">{{ $cve->title }}</a></h3>
-            <p class="vla-muted-sm" style="margin:0 0 14px">{{ \Illuminate\Support\Str::limit($cve->summary, 140) }}</p>
-            <div class="vla-badge-row" style="justify-content:space-between">
-                @if ($cve->category)
-                    <a href="/web-security/all-labs#{{ $cve->category->id }}" class="vla-badge vla-badge--accent">{{ $cve->category->localizedTitle() }}</a>
-                @else
-                    <span class="vla-muted-sm">{{ __('academy.cve.uncategorized') }}</span>
-                @endif
-                <a href="/cve/{{ $cve->slug }}" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.cve.read_article') }} &rarr;</a>
-            </div>
-        </article>
-    @empty
-        <div class="vla-card"><p class="vla-muted">{{ __('academy.cve.empty') }}</p></div>
-    @endforelse
+    @foreach ($hotCves as $cve)
+        @include('cve._card', ['category' => $cveCategories->get($cve['category_id'])])
+    @endforeach
 </div>
+@endif
 
 <div class="vla-section-head">
     <h2>{{ __('academy.home.how_it_works') }}</h2>

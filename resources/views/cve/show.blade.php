@@ -1,100 +1,90 @@
 @extends('layouts.academy')
 
-@section('title', $article->cve_id.' - '.$article->title.' | '.config('app.name'))
+@section('title', ($cve ? $cveId.' - '.$cve['title'] : $cveId).' | '.config('app.name'))
 
 @section('content')
 <ul class="breadcrumb-list" style="margin-bottom:14px">
     <li><a href="/">{{ __('academy.nav.home') }}</a></li>
     <li><a href="/cve">{{ __('academy.nav.cve') }}</a></li>
-    <li>{{ $article->cve_id }}</li>
+    <li>{{ $cveId }}</li>
 </ul>
 
+@if ($degraded)
+    <div class="vla-alert vla-alert--error" role="status">{{ __('academy.cve.degraded') }}</div>
+@endif
+
+@if (! $cve)
+<div class="vla-card">
+    <h1 style="margin-bottom:12px">{{ $cveId }}</h1>
+    <p class="vla-muted">{{ __('academy.cve.unavailable') }}</p>
+    <a href="/cve" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.cve.back_to_list') }}</a>
+</div>
+@else
 <div class="vla-card" style="margin-bottom:20px">
     <div class="vla-badge-row" style="margin-bottom:12px">
-        <span class="vla-badge {{ $article->severityBadgeClass() }} vla-mono">
-            {{ $article->severity }} {{ $article->cvss_score !== null ? 'CVSS '.number_format($article->cvss_score, 1) : '' }}
-        </span>
-        @if ($article->is_hot)
+        @if ($cve['severity'])
+            <span class="vla-badge {{ \App\Services\PublicCveService::severityBadgeClass($cve['severity']) }} vla-mono">{{ $cve['severity'] }}</span>
+        @endif
+        @if ($cve['hot'])
             <span class="vla-badge vla-badge--orange">{{ __('academy.cve.hot_badge') }}</span>
         @endif
-        @if ($article->status !== 'published')
-            <span class="vla-badge vla-badge--muted">{{ __('academy.cve.draft_badge') }}</span>
-        @endif
-        <span class="vla-mono-chip">{{ $article->cve_id }}</span>
-        <span class="vla-badge vla-badge--muted">{{ __('academy.cve.source_label') }}: {{ $article->source_repo }}</span>
+        <span class="vla-mono-chip">{{ $cveId }}</span>
+        <span class="vla-muted-sm vla-mono">{{ $cve['published'] }}</span>
+        <span class="vla-badge vla-badge--muted">{{ __('academy.cve.source_label') }}: {{ $cve['source'] }}</span>
     </div>
 
-    <h1 style="margin-bottom:12px">{{ $article->title }}</h1>
+    <h1 style="margin-bottom:12px;overflow-wrap:anywhere">{{ $cve['title'] }}</h1>
 
     <div class="vla-grid vla-grid--3" style="margin-top:16px">
         <div class="vla-card vla-card--compact" style="background:var(--vla-surface-2);box-shadow:none">
             <div class="vla-muted-sm">{{ __('academy.cve.affected_product') }}</div>
-            <strong>{{ $article->affected_product ?: '-' }}</strong>
+            <strong style="overflow-wrap:anywhere">{{ $cve['product'] ?: '-' }}</strong>
         </div>
         <div class="vla-card vla-card--compact" style="background:var(--vla-surface-2);box-shadow:none">
             <div class="vla-muted-sm">{{ __('academy.cve.related_category') }}</div>
-            @if ($article->category)
-                <a href="{{ $article->category->topic_route }}"><strong>{{ $article->category->localizedTitle() }}</strong></a>
+            @if ($category)
+                <a href="{{ $category->topic_route }}"><strong>{{ $category->localizedTitle() }}</strong></a>
             @else
                 <strong>{{ __('academy.cve.uncategorized') }}</strong>
             @endif
         </div>
         <div class="vla-card vla-card--compact" style="background:var(--vla-surface-2);box-shadow:none">
             <div class="vla-muted-sm">{{ __('academy.cve.cvss_score') }}</div>
-            <strong class="vla-mono">{{ $article->cvss_score !== null ? number_format($article->cvss_score, 1).' / 10.0' : $article->severity }}</strong>
+            <strong class="vla-mono">{{ $cve['cvss'] !== null ? number_format($cve['cvss'], 1).' / 10.0' : '-' }}</strong>
         </div>
     </div>
-
-    @if (Auth::user()?->isOwner())
-        <div class="vla-btn-group" style="margin-top:16px">
-            <a href="/owner/cves/{{ $article->id }}/edit" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.owner.edit') }}</a>
-            <a href="/cve" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.cve.back_to_list') }}</a>
-        </div>
-    @endif
 </div>
 
 <div class="vla-grid vla-grid--2">
-    <div class="vla-card">
+    <div class="vla-card" style="overflow-wrap:anywhere">
         <h2>{{ __('academy.cve.summary') }}</h2>
-        <p>{{ $article->summary ?: '-' }}</p>
+        <div style="white-space:pre-line">{{ $cve['summary'] ?: '-' }}</div>
 
         <h2 style="margin-top:24px">{{ __('academy.cve.technical_analysis') }}</h2>
-        <div style="white-space:pre-line">{{ $article->technical_analysis ?: '-' }}</div>
+        <ul style="padding-left:18px;margin:0">
+            @foreach ($cve['weaknesses'] as $weakness)
+                <li>{{ $weakness }}</li>
+            @endforeach
+            @if ($cve['vector'] !== '')
+                <li>{{ __('academy.cve.vector') }}: <code>{{ $cve['vector'] }}</code></li>
+            @endif
+            @foreach ($cve['affected'] as $affected)
+                <li>{{ __('academy.cve.affected_versions') }}: {{ $affected }}</li>
+            @endforeach
+        </ul>
 
         <h2 style="margin-top:24px">{{ __('academy.cve.mitigation') }}</h2>
-        <div style="white-space:pre-line">{{ $article->mitigation ?: '-' }}</div>
+        <p>{{ $cve['mitigation'] ?: __('academy.cve.no_mitigation') }}</p>
     </div>
 
     <div>
         <div class="vla-card" style="margin-bottom:20px">
-            <h2>{{ __('academy.cve.poc') }}</h2>
-            <div class="vla-terminal-card">
-                <div class="vla-terminal-card__bar">
-                    <span class="vla-terminal-dots"><span></span><span></span><span></span></span>
-                    <span>PoC // {{ $article->cve_id }}</span>
-                </div>
-                <pre class="vla-code-block" style="margin:0;border:none;border-radius:0">{{ $article->poc_content ?: __('academy.cve.no_poc') }}</pre>
-            </div>
-        </div>
-
-        <div class="vla-card" style="margin-bottom:20px">
             <h2>{{ __('academy.cve.practice_labs') }}</h2>
-            @if ($article->lab)
-                <div class="highlightedarea" style="margin-top:0">
-                    <div class="vla-badge vla-badge--orange" style="margin-bottom:8px">{{ __('academy.cve.direct_lab') }}</div>
-                    <div><strong><a href="{{ $article->lab->href }}">{{ $article->lab->localizedTitle() }}</a></strong></div>
-                    <div class="vla-btn-group" style="margin-top:10px">
-                        <a href="{{ $article->lab->href }}" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.cve.lab_details') }}</a>
-                        <a href="/academy/labs/launch/{{ $article->lab->id }}" target="_blank" rel="noopener" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.cve.launch_lab') }}</a>
-                    </div>
-                </div>
-            @endif
-
             @if ($relatedLabs->isNotEmpty())
                 <ul style="padding-left:18px;margin:10px 0 0">
                     @foreach ($relatedLabs as $rl)
                         <li style="margin-bottom:10px">
-                            <span class="{{ $rl->difficulty_class }}">{{ $rl->difficulty }}</span>
+                            <span class="{{ $rl->difficulty_class }}">{{ $rl->difficultyLabel() }}</span>
                             <a href="{{ $rl->href }}"><strong>{{ $rl->localizedTitle() }}</strong></a>
                         </li>
                     @endforeach
@@ -106,16 +96,10 @@
 
         <div class="vla-card">
             <h2>{{ __('academy.cve.references') }}</h2>
-            @if (!empty($article->references_json))
+            @if ($cve['references'] !== [])
                 <ul style="padding-left:18px;margin:0;word-break:break-all">
-                    @foreach ($article->references_json as $ref)
-                        <li style="margin-bottom:6px">
-                            @if (str_starts_with($ref, 'http://') || str_starts_with($ref, 'https://'))
-                                <a href="{{ $ref }}" rel="noreferrer" target="_blank">{{ $ref }}</a>
-                            @else
-                                {{ $ref }}
-                            @endif
-                        </li>
+                    @foreach ($cve['references'] as $ref)
+                        <li style="margin-bottom:6px"><a href="{{ $ref }}" rel="noopener noreferrer" target="_blank">{{ $ref }}</a></li>
                     @endforeach
                 </ul>
             @else
@@ -124,4 +108,5 @@
         </div>
     </div>
 </div>
+@endif
 @endsection

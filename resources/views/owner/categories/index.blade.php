@@ -26,7 +26,6 @@
                 <th>{{ __('academy.owner.col_title') }}</th>
                 <th>{{ __('academy.owner.col_topic_route') }}</th>
                 <th>{{ __('academy.owner.col_labs') }}</th>
-                <th>{{ __('academy.owner.col_cves') }}</th>
                 <th>{{ __('academy.owner.actions') }}</th>
             </tr>
         </thead>
@@ -38,7 +37,6 @@
                     <td><strong>{{ $cat->title }}</strong></td>
                     <td><a href="{{ $cat->topic_route }}">{{ $cat->topic_route }}</a></td>
                     <td><span class="vla-badge vla-badge--accent">{{ $cat->labs_count }}</span></td>
-                    <td><span class="vla-badge vla-badge--muted">{{ $cat->cve_articles_count }}</span></td>
                     <td>
                         <div class="vla-btn-group">
                             <a href="/owner/categories/{{ $cat->id }}/edit" class="vla-btn vla-btn--outline vla-btn--sm">{{ __('academy.owner.edit') }}</a>

@@ -14,11 +14,11 @@ Platform akademi keamanan web & eksplorasi CVE berbasis **Laravel 12 + MySQL (La
    - Seeder demo:
      - **Owner**: `owner@secdevlab.local` / `owner12345`
      - **User**: `user@secdevlab.local` / `user12345`
-3. **Ensiklopedia Artikel CVE & Sinkronisasi `trickest/cve`**:
-   - Katalog `/cve` dan detail `/cve/{slug}` terhubung langsung ke kategori & lab latihan terkait.
-   - Impor otomatis dari `https://github.com/trickest/cve.git` (sparse-checkout tahun `2024-2026` + `hot_cves.csv`) melalui Artisan CLI atau Panel Owner (`/owner/cves`).
+3. **Ensiklopedia CVE Langsung dari API Publik**:
+   - Katalog `/cve` dan detail `/cve/{CVE-ID}` terhubung ke kategori & lab latihan lewat pemetaan CWE (`App\Services\PublicCveService`).
+   - Sumber: NVD API v2 (daftar, cache 6 jam), CIRCL (detail, cache 24 jam, cadangan NVD), dan CISA KEV (CVE yang aktif dieksploitasi, cache 12 jam).
+   - Opsional: isi `NVD_API_KEY` di `.env` agar batas NVD naik dari 5 menjadi 50 permintaan per 30 detik.
 4. **Standar UKK RPL (Panel Owner `/owner`)**:
-   - CRUD Artikel CVE + Toggle Publish/Draft + Trickest Importer.
    - CRUD Kategori & Lab Interaktif.
    - Kelola User & Reset Progres Belajar.
    - **Leaderboard Dinamis** (`/web-security/hall-of-fame` & `/leaderboard`).
@@ -32,15 +32,12 @@ Pastikan layanan **MySQL** di Laragon aktif dan gunakan PHP & MySQL dari instala
 # 1. Buat database MySQL Laragon (portswigger_labs)
 C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS portswigger_labs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-# 2. Migrasi & Seed Data Awal (Owner, User Demo, 31 Kategori, 273 Lab, 15 CVE Kurasi)
+# 2. Migrasi & Seed Data Awal (Owner, User Demo, 31 Kategori, 273 Lab)
 C:\laragon\bin\php\php-8.3.26-nts-Win32-vs16-x64\php.exe artisan migrate --seed
 
-# 3. Sparse-clone & Impor CVE 2024-2026 + hot_cves.csv dari trickest/cve
-C:\laragon\bin\php\php-8.3.26-nts-Win32-vs16-x64\php.exe artisan cve:sync-trickest --years=2024,2025,2026 --limit=300
-
-# 4. Jalankan server lokal
+# 3. Jalankan server lokal
 C:\laragon\bin\php\php-8.3.26-nts-Win32-vs16-x64\php.exe artisan serve --port=4173
 
-# 5. Jalankan test suite PHPUnit
+# 4. Jalankan test suite PHPUnit
 C:\laragon\bin\php\php-8.3.26-nts-Win32-vs16-x64\php.exe artisan test
 ```

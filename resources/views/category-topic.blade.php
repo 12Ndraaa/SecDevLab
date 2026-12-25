@@ -29,14 +29,14 @@
     @endforelse
 </div>
 
-@if ($relatedCves->isNotEmpty())
+@if ($relatedCves !== [])
     <div class="vla-card">
         <h2 style="margin-bottom:14px">{{ __('academy.cve.title') }}</h2>
         <ul style="padding-left:18px;margin:0">
             @foreach ($relatedCves as $cve)
-                <li style="margin-bottom:10px">
-                    <span class="vla-badge {{ $cve->severityBadgeClass() }}">{{ $cve->cve_id }}</span>
-                    <a href="/cve/{{ $cve->slug }}"><strong>{{ $cve->title }}</strong></a>
+                <li style="margin-bottom:10px;overflow-wrap:anywhere">
+                    <span class="vla-badge {{ \App\Services\PublicCveService::severityBadgeClass($cve['severity']) }}">{{ $cve['cve_id'] }}</span>
+                    <a href="/cve/{{ $cve['cve_id'] }}"><strong>{{ $cve['title'] }}</strong></a>
                 </li>
             @endforeach
         </ul>

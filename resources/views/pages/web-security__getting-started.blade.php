@@ -77,7 +77,7 @@
             <div class="sdl-card">
                 <span class="sdl-step-num">02</span>
                 <h3>{{ $isId ? 'Luncurkan Lab Terisolasi' : 'Exploit interactive labs' }}</h3>
-                <p>{{ $isId ? 'Mulai dari level Apprentice, lanjut ke Practitioner, lalu uji pemahaman dengan tingkat Expert.' : 'Start with Apprentice challenges, advance to Practitioner, and test mastery on Expert labs.' }}</p>
+                <p>{{ $isId ? 'Mulai dari level Pemula, lanjut ke Menengah, lalu uji pemahaman dengan tingkat Ahli.' : 'Start with Apprentice challenges, advance to Practitioner, and test mastery on Expert labs.' }}</p>
                 <a href="/web-security/all-labs" class="sdl-card__footer">{{ $isId ? 'Semua 273 lab' : 'Browse 273 labs' }} &rarr;</a>
             </div>
 

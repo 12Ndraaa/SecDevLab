@@ -9,7 +9,6 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
-use Database\Seeders\CveSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,7 +21,7 @@ class AcademyCatalogAndPagesTest extends TestCase
     {
         parent::setUp();
         WidgetRenderer::clearRuntimeCache();
-        $this->seed([UserSeeder::class, CatalogSeeder::class, CveSeeder::class]);
+        $this->seed([UserSeeder::class, CatalogSeeder::class]);
     }
 
     public function test_catalog_seeder_populates_exact_counts_and_profiles(): void
@@ -134,6 +133,8 @@ class AcademyCatalogAndPagesTest extends TestCase
     public function test_lab_detail_pages_render_hints_solutions_related_cves_and_breadcrumbs_cleanly(): void
     {
         $sqliLab = Lab::where('category_id', 'sql-injection')->orderBy('sort_order')->firstOrFail();
+        $this->fakeCveApis();
+        $this->get($sqliLab->href)->assertOk(); // The first visit only fills the CVE cache.
         $detailRes = $this->get($sqliLab->href);
         $detailRes->assertOk();
         $detailHtml = $detailRes->getContent();

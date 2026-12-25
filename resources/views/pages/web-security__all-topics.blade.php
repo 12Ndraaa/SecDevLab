@@ -318,7 +318,7 @@
                 <p class="heading-2">{{ config('app.name') ?: 'SecDevLab' }} Certified Practitioner</p>
                 <p class="intro">
                     @if ($isId)
-                        Ujian sertifikasi praktis menguji pemecahan masalah tanpa petunjuk. Disarankan menyelesaikan seluruh lab tingkat Apprentice dan Practitioner sebelum mencobanya.
+                        Ujian sertifikasi praktis menguji pemecahan masalah tanpa petunjuk. Disarankan menyelesaikan seluruh lab tingkat Pemula dan Menengah sebelum mencobanya.
                     @else
                         The SecDevLab Certified Practitioner exam is challenging, and heavily focused on problem-solving. To pass the exam, you will need to demonstrate a number of skills and abilities. We advise that you need to be able to complete all "Apprentice" and "Practitioner" level labs, so at this point in the learning path you're in a great position to give it a go.
                     @endif

@@ -52,9 +52,9 @@
             <div class="vla-field">
                 <label for="lab-diff">{{ __('academy.owner.lab_diff_label') }}</label>
                 <select id="lab-diff" name="difficulty" required>
-                    <option value="APPRENTICE" @selected(old('difficulty', $lab->difficulty) === 'APPRENTICE')>APPRENTICE</option>
-                    <option value="PRACTITIONER" @selected(old('difficulty', $lab->difficulty) === 'PRACTITIONER')>PRACTITIONER</option>
-                    <option value="EXPERT" @selected(old('difficulty', $lab->difficulty) === 'EXPERT')>EXPERT</option>
+                    <option value="APPRENTICE" @selected(old('difficulty', $lab->difficulty) === 'APPRENTICE')>{{ __('academy.difficulty.APPRENTICE') }}</option>
+                    <option value="PRACTITIONER" @selected(old('difficulty', $lab->difficulty) === 'PRACTITIONER')>{{ __('academy.difficulty.PRACTITIONER') }}</option>
+                    <option value="EXPERT" @selected(old('difficulty', $lab->difficulty) === 'EXPERT')>{{ __('academy.difficulty.EXPERT') }}</option>
                 </select>
             </div>
             <div class="vla-field">

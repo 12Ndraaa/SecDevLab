@@ -1,6 +1,6 @@
 # Implementation Architecture: SecDevLab (Laravel 12 + MySQL Laragon, Zero-JS SSR)
 
-Dokumen ini mendokumentasikan arsitektur aktual dan komponen terimplementasi pada proyek **SecDevLab** ([portswigger-all-labs-rev](file:///c:/Users/Lenovo/.gemini/antigravity/scratch/portswigger-all-labs-rev)) berbasis **Laravel 12 + MySQL (Laragon)** dengan prinsip **100% Zero-JS** (`Blade + Pure CSS`), **Bilingual `EN`/`ID`**, **Dark/Light Mode CSS**, **Ensiklopedia CVE + `trickest/cve` Importer**, **Panel Owner UKK RPL**, dan **Simulator Lab Keamanan Virtual**.
+Dokumen ini mendokumentasikan arsitektur aktual dan komponen terimplementasi pada proyek **SecDevLab** ([portswigger-all-labs-rev](file:///c:/Users/Lenovo/.gemini/antigravity/scratch/portswigger-all-labs-rev)) berbasis **Laravel 12 + MySQL (Laragon)** dengan prinsip **100% Zero-JS** (`Blade + Pure CSS`), **Bilingual `EN`/`ID`**, **Dark/Light Mode CSS**, **Ensiklopedia CVE dari API publik**, **Panel Owner UKK RPL**, dan **Simulator Lab Keamanan Virtual**.
 
 ---
 
@@ -49,13 +49,10 @@ Sesuai aturan pada [AGENTS.md](file:///c:/Users/Lenovo/.gemini/antigravity/scrat
 6. `lab_uploaded_files`:
    - `user_id` (FK cascade), `lab_id` (FK cascade), `storage_key`, `content` (`LONGBLOB` di MySQL/MariaDB), `content_type`, `expires_at_ms`.
    - Unique index pada `(user_id, lab_id, storage_key)`.
-7. `cve_articles`:
-   - `cve_id` (unique), `slug` (unique), `cve_year`, `category_id` (FK nullOnDelete), `lab_id` (FK nullOnDelete), `title`, `cvss_score`, `severity`, `affected_product`, `summary`, `technical_analysis`, `poc_content`, `mitigation`, `references_json` (json), `source_repo`, `is_hot`, `status` (`published`|`draft`), `author_id` (FK users nullOnDelete), `published_at`.
 
 **Seeders (`DatabaseSeeder`)**:
 - `UserSeeder`: 1 `owner` (`owner@secdevlab.local` / `owner12345`) + 1 `user` (`user@secdevlab.local` / `user12345`). Memigrasi akun demo `@vulnlab.local` yang sudah ada menjadi `@secdevlab.local` bila sebelumnya pernah di-seed.
 - `CatalogSeeder`: mengimpor `catalog.json` & `lab_profiles.json`, 15 produk, dan 6 postingan blog secara idempoten.
-- `CveSeeder`: 15 entri CVE terkurasi yang valid dan terverifikasi NVD/trickest (termasuk `CVE-2025-64459` untuk `sql-injection`, `CVE-2024-20362` untuk `cross-site-scripting`, `CVE-2024-34351` untuk `server-side-request-forgery-ssrf`, `CVE-2024-8309` untuk `web-llm-attacks`, serta advisory nyata untuk `CVE-2024-45519` dan `CVE-2024-28995`) yang terhubung ke kategori dan lab terkait.
 
 ---
 
@@ -69,15 +66,11 @@ Sesuai aturan pada [AGENTS.md](file:///c:/Users/Lenovo/.gemini/antigravity/scrat
    - Middleware `['auth', 'owner']` melindungi seluruh grup `/owner/*` (user biasa mendapat `403`).
 2. **Panel Owner (`/owner/*`)**:
    - **Dashboard (`/owner`)**: Statistik platform dan ringkasan aktivitas (`OwnerDashboardController`).
-   - **CRUD Artikel CVE (`/owner/cves/*`)**: Tambah, edit, hapus, toggle status `published`/`draft`, serta trigger `POST /owner/cves/import-trickest` (`CveManagementController`).
    - **CRUD Kategori & Lab (`/owner/categories/*`, `/owner/labs/*`)**: Pengelolaan kategori (termasuk dynamic topic route `/web-security/<topic>`) dan lab kustom beserta `solutionPayloads` & profil fitur (`CategoryLabController`).
    - **Kelola User & Reset Progres (`/owner/users/*`)**: CRUD user, proteksi anti-self-demote & anti-self-delete, serta `POST /owner/users/{user}/reset-progress` (`UserManagementController`).
-3. **Ensiklopedia CVE & `TrickestCveImporter`**:
-   - Halaman publik `/cve` & `/cve/{slug}` (`CveController`) menampilkan CVE terpublikasi beserta tautan langsung ke kategori dan lab latihan.
-   - `App\Services\TrickestCveImporter` & command `php artisan cve:sync-trickest`:
-     - Melakukan sparse-clone `https://github.com/trickest/cve.git` hanya untuk folder tahun pilihan (`2024,2025,2026`) + `/hot_cves.csv`.
-     - `parseHotCvesCsv()` menangani header standar (`cve`, `cvss`, `severity`, `poc_count`), format kolom `Title,URL` / `path` / `url`, maupun file `hot_cves.csv` tanpa header yang langsung dimulai dengan baris `CVE-YYYY-NNNN` (termasuk UTF-8 BOM) tanpa kehilangan baris pertama.
-     - Memetakan deskripsi/CWE ke `category_id` dan `lab_id` secara otomatis.
+3. **Ensiklopedia CVE (`PublicCveService`)**:
+   - Halaman publik `/cve` & `/cve/{CVE-ID}` (`CveController`) membaca NVD, CIRCL, dan CISA KEV dengan Laravel Cache, tanpa tabel lokal.
+   - Bila API gagal: pakai cache lama (maks. 7 hari) atau tampilkan banner, tidak pernah `500`. Kartu CVE di halaman lain diisi setelah respons terkirim.
 4. **Leaderboard Dinamis & Cetak Sertifikat/Laporan**:
    - **Leaderboard (`/web-security/hall-of-fame` & `/leaderboard`)**: Menghitung poin bobot (`APPRENTICE=10`, `PRACTITIONER=25`, `EXPERT=50`) dengan filter pencarian & kategori.
    - **Sertifikat & Laporan Progres (`/certificate?mode=certificate|report`)**: Menampilkan tier pencapaian, kode verifikasi `VLA-...`, breakdown per kategori, dan daftar lab solved siap cetak melalui `@media print`.
@@ -106,6 +99,6 @@ Sesuai aturan pada [AGENTS.md](file:///c:/Users/Lenovo/.gemini/antigravity/scrat
 Suite pengujian terotomatisasi (berjalan di SQLite `:memory:` via `php artisan test`):
 1. `AcademyCatalogAndPagesTest`: validasi seeder (31 kategori, 273 lab, 15 produk, 6 blog), home & hilangnya route korporat (`404`), SSR filtering All-Labs, detail lab + CVE terkait, seluruh 189 route materi `/web-security/*` (`187` Blade views `pages.*` + dashboard/leaderboard), kontrak 12 widget `/api/widgets`, dan audit Zero-JS.
 2. `AuthAndMultiUserIsolationTest`: role owner/user, penguncian registrasi publik ke `user`, persistensi session bilingual EN/ID & dark/light, proteksi guest pada `/lab-env` & `/certificate`, serta isolasi progres antar-user.
-3. `CveAndTrickestImporterTest`: katalog & detail `/cve`, visibilitas draft khusus owner, pembersihan placeholder lama oleh `CveSeeder`, import `trickest/cve`, serta parsing defensif `parseHotCvesCsv()` untuk file tanpa header dan kolom `url`/`path`.
+3. `PublicCveTest`: daftar, filter, pagination, detail, cache, dan kegagalan API (`429`, `403`, `503`, timeout) memakai `Http::fake`.
 4. `LabEnvironmentAndUploadsTest`: anti-cheat (`solve=1` ditolak, payload kosong exploit-server ditolak, `/chat` & `/exploit-server` diblokir `404` bila tidak diaktifkan, cookie default diabaikan, `requiresSubmitAfterExfil` divalidasi), isolasi kategori, `UNION SELECT`, multi-step SQLi, path traversal, live chat, repeater JSON, dan seluruh 7 lab file upload.
-5. `OwnerPanelAndLeaderboardTest`: otorisasi `owner` vs `user`, CRUD CVE/Category/Lab/User + reset progres, self-demote/self-delete guard, leaderboard dinamis, sertifikat/laporan + aturan CSS `@media print` & tema, dan proteksi open redirect.
+5. `OwnerPanelAndLeaderboardTest`: otorisasi `owner` vs `user`, CRUD Category/Lab/User + reset progres, self-demote/self-delete guard, leaderboard dinamis, sertifikat/laporan + aturan CSS `@media print` & tema, dan proteksi open redirect.

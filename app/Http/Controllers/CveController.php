@@ -3,106 +3,57 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\CveArticle;
+use App\Models\Lab;
+use App\Services\PublicCveService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\View\View;
 
 class CveController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, PublicCveService $cves): View
     {
-        $search = trim((string) $request->query('search', ''));
-        $year = trim((string) $request->query('year', 'ALL'));
-        $severity = strtoupper(trim((string) $request->query('severity', 'ALL')));
-        $categoryId = trim((string) $request->query('category', 'ALL'));
-        $hotOnly = $request->query('hot') === '1';
+        $text = static fn (string $key): string => is_string($value = $request->query($key)) ? trim(mb_scrub($value)) : '';
 
-        $isOwner = Auth::user()?->isOwner() ?? false;
+        $categories = Category::orderBy('sort_order')->get(['id', 'title'])->keyBy('id');
 
-        $query = CveArticle::with(['category:id,title,topic_route', 'lab:id,category_id,title,href,difficulty']);
-        if (! $isOwner) {
-            $query->published();
-        }
+        $search = mb_substr($text('search'), 0, 100);
+        $severity = strtoupper($text('severity'));
+        $severity = in_array($severity, PublicCveService::SEVERITIES, true) ? $severity : null;
+        $categoryId = $categories->has($text('category')) ? $text('category') : null;
+        $hotOnly = $text('hot') === '1';
+        $page = min(Paginator::resolveCurrentPage(), 100000);
 
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $like = '%'.$search.'%';
-                $q->where('cve_id', 'like', $like)
-                    ->orWhere('title', 'like', $like)
-                    ->orWhere('affected_product', 'like', $like)
-                    ->orWhere('summary', 'like', $like);
-            });
-        }
-
-        if ($year !== '' && $year !== 'ALL' && is_numeric($year)) {
-            $query->where('cve_year', (int) $year);
-        }
-
-        if (in_array($severity, CveArticle::SEVERITIES, true)) {
-            $query->where('severity', $severity);
-        }
-
-        if ($categoryId === 'UNCATEGORIZED') {
-            $query->whereNull('category_id');
-        } elseif ($categoryId !== '' && $categoryId !== 'ALL') {
-            $query->where('category_id', $categoryId);
-        }
-
-        if ($hotOnly) {
-            $query->where('is_hot', true);
-        }
-
-        $articles = $query
-            ->orderByDesc('is_hot')
-            ->orderByDesc('cve_year')
-            ->orderByDesc('cvss_score')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
-
-        $years = CveArticle::query()
-            ->when(! $isOwner, static fn ($q) => $q->published())
-            ->select('cve_year')
-            ->distinct()
-            ->orderByDesc('cve_year')
-            ->pluck('cve_year');
-
-        $categories = Category::orderBy('sort_order')->get(['id', 'title']);
-
-        $totalPublished = CveArticle::published()->count();
-        $hotCount = CveArticle::published()->where('is_hot', true)->count();
+        $result = $cves->search($search, $categoryId, $severity, $hotOnly, $page);
 
         return view('cve.index', [
-            'articles' => $articles,
-            'years' => $years,
+            'articles' => (new LengthAwarePaginator($result['items'], $result['total'], PublicCveService::PER_PAGE, $page, [
+                'path' => $request->url(),
+            ]))->withQueryString(),
             'categories' => $categories,
             'search' => $search,
-            'year' => $year,
             'severity' => $severity,
             'categoryId' => $categoryId,
             'hotOnly' => $hotOnly,
-            'totalPublished' => $totalPublished,
-            'hotCount' => $hotCount,
+            'degraded' => $cves->degraded,
         ]);
     }
 
-    public function show(string $slug): View
+    public function show(string $cveId, PublicCveService $cves): Response
     {
-        $article = CveArticle::with(['category', 'lab', 'author:id,name'])
-            ->where('slug', strtolower($slug))
-            ->orWhere('cve_id', strtoupper($slug))
-            ->firstOrFail();
+        $cve = $cves->find($cveId);
+        abort_if($cve === null && ! $cves->degraded, 404);
 
-        if ($article->status !== 'published' && ! (Auth::user()?->isOwner() ?? false)) {
-            abort(404);
-        }
+        $category = Category::find($cve['category_id'] ?? null);
 
-        $relatedLabs = $article->relatedLabs(4);
-
-        return view('cve.show', [
-            'article' => $article,
-            'relatedLabs' => $relatedLabs,
-        ]);
+        return response()->view('cve.show', [
+            'cveId' => strtoupper($cveId),
+            'cve' => $cve,
+            'category' => $category,
+            'relatedLabs' => $category ? Lab::where('category_id', $category->id)->orderBy('sort_order')->limit(5)->get() : collect(),
+            'degraded' => $cves->degraded,
+        ], $cve === null ? 503 : 200);
     }
 }

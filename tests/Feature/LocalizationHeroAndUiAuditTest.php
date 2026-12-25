@@ -3,14 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\CveArticle;
 use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\User;
 use App\Services\LabArchetypeResolver;
 use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
-use Database\Seeders\CveSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +22,7 @@ class LocalizationHeroAndUiAuditTest extends TestCase
     {
         parent::setUp();
         WidgetRenderer::clearRuntimeCache();
-        $this->seed([UserSeeder::class, CatalogSeeder::class, CveSeeder::class]);
+        $this->seed([UserSeeder::class, CatalogSeeder::class]);
     }
 
     public function test_hero_badges_and_favicons_are_removed_across_academy_and_lab_views(): void
@@ -52,7 +50,7 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringNotContainsString('<script', strtolower($homeHtml));
 
         $sqliLab = Lab::where('category_id', 'sql-injection')->orderBy('sort_order')->firstOrFail();
-        $cve = CveArticle::published()->firstOrFail();
+        $this->fakeCveApis();
 
         $academyPaths = [
             '/',
@@ -63,7 +61,7 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             '/web-security/getting-started',
             '/web-security/getting-started/index.html',
             '/cve',
-            '/cve/'.$cve->slug,
+            '/cve/CVE-2024-31445',
             '/web-security/dashboard',
             '/web-security/hall-of-fame',
             $sqliLab->href,
@@ -111,7 +109,7 @@ class LocalizationHeroAndUiAuditTest extends TestCase
 
         // Authenticated Owner / Lab Control views use custom SecDevLab favicon & zero <script>
         $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
-        foreach (['/owner', '/owner/cves'] as $authPath) {
+        foreach (['/owner', '/owner/categories'] as $authPath) {
             $authHtml = $this->actingAs($owner)->get($authPath)->assertOk()->getContent();
             $this->assertStringContainsString('/content/images/logos/secdevlab-favicon.png?v=', $authHtml, "Missing custom SecDevLab favicon on {$authPath}");
             foreach ($forbiddenAssets as $bad) {
@@ -264,12 +262,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
 
         $ownerDashId = $this->get('/owner')->assertOk()->getContent();
         $this->assertStringContainsString('Panel Kontrol Owner', $ownerDashId);
-        $this->assertStringContainsString('Buka Kontrol Impor', $ownerDashId);
-        $this->assertStringNotContainsString('Open Importer Controls', $ownerDashId);
-
-        $ownerCvesId = $this->get('/owner/cves')->assertOk()->getContent();
-        $this->assertStringContainsString('Jalankan Impor trickest/cve', $ownerCvesId);
-        $this->assertStringNotContainsString('All severities', $ownerCvesId);
 
         // 3. Logout must preserve Indonesian locale preference & theme!
         $this->post('/users/logout')->assertRedirect('/users');
@@ -372,11 +364,11 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringNotContainsString('See detailed view', $allMatId);
 
         $gsId = $this->get('/web-security/getting-started')->assertOk()->getContent();
-        $this->assertStringContainsString('Panduan memulai Akademi Keamanan Web', $gsId);
+        $this->assertStringContainsString('Panduan memulai SecDevLab', $gsId);
         $this->assertStringNotContainsString('How the Web Security Academy works', $gsId);
 
         $gsIndexId = $this->get('/web-security/getting-started/index.html')->assertOk()->getContent();
-        $this->assertStringContainsString('Panduan memulai Akademi Keamanan Web', $gsIndexId);
+        $this->assertStringContainsString('Panduan memulai SecDevLab', $gsIndexId);
         $this->assertStringNotContainsString('Follow us on twitter', $gsIndexId);
 
         $this->get('/web-security/certification')->assertNotFound();
@@ -393,11 +385,10 @@ class LocalizationHeroAndUiAuditTest extends TestCase
         $this->assertStringNotContainsString('The name field is required.', $regErrHtml);
 
         $this->actingAs($owner);
+        $this->fakeCveApis();
         $cvePageId = $this->get('/cve')->assertOk()->getContent();
-        if (str_contains($cvePageId, 'Pagination Navigation') || str_contains($cvePageId, 'Navigasi Halaman')) {
-            $this->assertStringContainsString('Menampilkan', $cvePageId);
-            $this->assertStringNotContainsString('Pagination Navigation', $cvePageId);
-        }
+        $this->assertStringContainsString('Menampilkan', $cvePageId);
+        $this->assertStringNotContainsString('Pagination Navigation', $cvePageId);
 
         // Indonesian workbench probe output & Repeater JSON without em-dash
         $gqlSyncLaunch = $this->get('/academy/labs/launch/'.$gqlLab->id);

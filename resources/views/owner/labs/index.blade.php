@@ -21,9 +21,9 @@
         </select>
         <select name="difficulty">
             <option value="ALL">{{ __('academy.labs.all_levels') }}</option>
-            <option value="APPRENTICE" @selected($difficulty === 'APPRENTICE')>Apprentice</option>
-            <option value="PRACTITIONER" @selected($difficulty === 'PRACTITIONER')>Practitioner</option>
-            <option value="EXPERT" @selected($difficulty === 'EXPERT')>Expert</option>
+            <option value="APPRENTICE" @selected($difficulty === 'APPRENTICE')>{{ __('academy.difficulty.APPRENTICE') }}</option>
+            <option value="PRACTITIONER" @selected($difficulty === 'PRACTITIONER')>{{ __('academy.difficulty.PRACTITIONER') }}</option>
+            <option value="EXPERT" @selected($difficulty === 'EXPERT')>{{ __('academy.difficulty.EXPERT') }}</option>
         </select>
         <button type="submit" class="vla-btn vla-btn--primary vla-btn--sm">{{ __('academy.labs.filter') }}</button>
     </div>
@@ -43,7 +43,7 @@
         <tbody>
             @foreach ($labs as $lab)
                 <tr>
-                    <td><span class="{{ $lab->difficulty_class }}">{{ $lab->difficulty }}</span></td>
+                    <td><span class="{{ $lab->difficulty_class }}">{{ $lab->difficultyLabel() }}</span></td>
                     <td>
                         <strong><a href="{{ $lab->href }}">{{ $lab->title }}</a></strong>
                         <div class="vla-muted-sm"><code>{{ $lab->href }}</code></div>

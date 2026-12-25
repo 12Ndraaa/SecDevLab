@@ -73,11 +73,6 @@ class User extends Authenticatable
         return $this->hasMany(LabSession::class);
     }
 
-    public function cveArticles(): HasMany
-    {
-        return $this->hasMany(CveArticle::class, 'author_id');
-    }
-
     /**
      * @return array<string, true>
      */

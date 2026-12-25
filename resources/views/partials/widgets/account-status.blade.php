@@ -7,17 +7,17 @@
 @endphp
 <div class="dashboard-progress-grid">
     <div class="dashboard-progress-card">
-        <span class="label-light-green-small">APPRENTICE</span>
+        <span class="label-light-green-small">{{ mb_strtoupper(__('academy.difficulty.APPRENTICE')) }}</span>
         <h4>{{ __('academy.widgets.labs_solved_ratio', ['solved' => $counts['APPRENTICE']['solved'], 'total' => $counts['APPRENTICE']['total'], 'pct' => $appPct]) }}</h4>
         <div class="dashboard-bar-track"><div class="dashboard-bar-fill vla-fill-apprentice" style="width:{{ $appPct }}%"></div></div>
     </div>
     <div class="dashboard-progress-card">
-        <span class="label-light-blue-small">PRACTITIONER</span>
+        <span class="label-light-blue-small">{{ mb_strtoupper(__('academy.difficulty.PRACTITIONER')) }}</span>
         <h4>{{ __('academy.widgets.labs_solved_ratio', ['solved' => $counts['PRACTITIONER']['solved'], 'total' => $counts['PRACTITIONER']['total'], 'pct' => $pracPct]) }}</h4>
         <div class="dashboard-bar-track"><div class="dashboard-bar-fill vla-fill-practitioner" style="width:{{ $pracPct }}%"></div></div>
     </div>
     <div class="dashboard-progress-card">
-        <span class="label-purple-small">EXPERT</span>
+        <span class="label-purple-small">{{ mb_strtoupper(__('academy.difficulty.EXPERT')) }}</span>
         <h4>{{ __('academy.widgets.labs_solved_ratio', ['solved' => $counts['EXPERT']['solved'], 'total' => $counts['EXPERT']['total'], 'pct' => $expPct]) }}</h4>
         <div class="dashboard-bar-track"><div class="dashboard-bar-fill vla-fill-expert" style="width:{{ $expPct }}%"></div></div>
     </div>

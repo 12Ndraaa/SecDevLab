@@ -3,13 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\CveArticle;
 use App\Models\Lab;
 use App\Models\LabSession;
 use App\Models\User;
 use App\Services\WidgetRenderer;
 use Database\Seeders\CatalogSeeder;
-use Database\Seeders\CveSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,7 +20,7 @@ class OwnerPanelAndLeaderboardTest extends TestCase
     {
         parent::setUp();
         WidgetRenderer::clearRuntimeCache();
-        $this->seed([UserSeeder::class, CatalogSeeder::class, CveSeeder::class]);
+        $this->seed([UserSeeder::class, CatalogSeeder::class]);
     }
 
     public function test_owner_routes_enforce_strict_role_authorization(): void
@@ -31,7 +29,6 @@ class OwnerPanelAndLeaderboardTest extends TestCase
 
         $learner = User::where('role', User::ROLE_USER)->firstOrFail();
         $this->actingAs($learner)->get('/owner')->assertForbidden();
-        $this->actingAs($learner)->get('/owner/cves')->assertForbidden();
         $this->actingAs($learner)->get('/owner/categories')->assertForbidden();
         $this->actingAs($learner)->get('/owner/labs')->assertForbidden();
         $this->actingAs($learner)->get('/owner/users')->assertForbidden();
@@ -40,7 +37,7 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $this->actingAs($owner)->get('/owner')->assertOk()->assertSee('Owner Control Panel');
     }
 
-    public function test_owner_crud_for_cve_category_lab_and_user_progress_reset_plus_leaderboard_and_certificate(): void
+    public function test_owner_crud_for_category_lab_and_user_progress_reset_plus_leaderboard_and_certificate(): void
     {
         $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
         $learner = User::where('role', User::ROLE_USER)->firstOrFail();
@@ -71,28 +68,6 @@ class OwnerPanelAndLeaderboardTest extends TestCase
 
         $customLab = Lab::where('href', '/web-security/api-testing/lab-custom-api-bypass')->firstOrFail();
         $this->assertSame(1, Category::findOrFail('custom-api-flaws')->lab_count);
-
-        // 3. Owner creates a CVE linked to the custom Category & Lab
-        $this->actingAs($owner)->post('/owner/cves', [
-            'cve_id' => 'CVE-2026-54321',
-            'cve_year' => 2026,
-            'category_id' => 'custom-api-flaws',
-            'lab_id' => $customLab->id,
-            'title' => 'Custom API Gateway Auth Flaw',
-            'cvss_score' => 8.6,
-            'severity' => 'HIGH',
-            'affected_product' => 'CustomGateway 2.x',
-            'summary' => 'Bypass auth via custom header.',
-            'technical_analysis' => 'Detailed technical analysis.',
-            'poc_content' => 'GET /api/admin HTTP/1.1',
-            'mitigation' => 'Upgrade to 2.1.',
-            'references_text' => "https://example.local/advisory\nhttps://cve.mitre.org/",
-            'is_hot' => '1',
-            'status' => 'published',
-        ])->assertRedirect('/owner/cves');
-
-        $createdCve = CveArticle::where('cve_id', 'CVE-2026-54321')->firstOrFail();
-        $this->get("/cve/{$createdCve->slug}")->assertOk()->assertSee($customLab->title);
 
         // 4. Learner exploits an Apprentice SQLi lab + the custom Practitioner lab -> Leaderboard remains 0 pts until SDL{...} flags are submitted -> 35 pts
         $sqliLab = Lab::where('category_id', 'sql-injection')->where('difficulty', 'APPRENTICE')->firstOrFail();
@@ -160,22 +135,7 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $lbAfterReset = $this->actingAs($owner)->get('/leaderboard')->assertOk()->getContent();
         $this->assertStringNotContainsString('35 pts', $lbAfterReset);
 
-        // 6. Owner edits & deletes CVE, Lab, Category
-        $this->actingAs($owner)->put("/owner/cves/{$createdCve->id}", [
-            'cve_id' => 'CVE-2026-54321',
-            'cve_year' => 2026,
-            'category_id' => 'custom-api-flaws',
-            'lab_id' => $customLab->id,
-            'title' => 'Updated Custom API Gateway Flaw',
-            'cvss_score' => 9.0,
-            'severity' => 'CRITICAL',
-            'affected_product' => 'CustomGateway 2.x',
-            'summary' => 'Updated summary.',
-            'status' => 'published',
-        ])->assertRedirect('/owner/cves');
-        $this->assertDatabaseHas('cve_articles', ['id' => $createdCve->id, 'title' => 'Updated Custom API Gateway Flaw']);
-
-        $this->actingAs($owner)->delete("/owner/cves/{$createdCve->id}")->assertRedirect('/owner/cves');
+        // 6. Owner deletes Lab, Category
         $this->actingAs($owner)->delete("/owner/labs/{$customLab->id}")->assertRedirect('/owner/labs');
         $this->actingAs($owner)->delete('/owner/categories/custom-api-flaws')->assertRedirect('/owner/categories');
         $this->assertDatabaseMissing('categories', ['id' => 'custom-api-flaws']);
@@ -186,7 +146,7 @@ class OwnerPanelAndLeaderboardTest extends TestCase
         $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
 
         // All owner pages render cleanly without <script>
-        foreach (['/owner', '/owner/cves', '/owner/cves/create', '/owner/categories', '/owner/categories/create', '/owner/labs', '/owner/labs/create', '/owner/users', '/owner/users/create'] as $url) {
+        foreach (['/owner', '/owner/categories', '/owner/categories/create', '/owner/labs', '/owner/labs/create', '/owner/users', '/owner/users/create'] as $url) {
             $res = $this->actingAs($owner)->get($url);
             $res->assertOk("Failed owner view {$url}");
             $this->assertStringNotContainsString('<script', strtolower($res->getContent()));
@@ -221,15 +181,6 @@ class OwnerPanelAndLeaderboardTest extends TestCase
 
         $this->actingAs($owner)->delete("/owner/users/{$created->id}")->assertRedirect('/owner/users');
         $this->assertDatabaseMissing('users', ['id' => $created->id]);
-
-        // Duplicate lowercase CVE ID fails cleanly via validation rather than DB crash
-        $this->actingAs($owner)->post('/owner/cves', [
-            'cve_id' => 'cve-2025-29927',
-            'cve_year' => 2025,
-            'title' => 'Duplicate test',
-            'severity' => 'HIGH',
-            'status' => 'published',
-        ])->assertSessionHasErrors('cve_id');
 
         // Print stylesheet & light-only contrast rules check
         $css = file_get_contents(public_path('content/academy-modern.css'));
