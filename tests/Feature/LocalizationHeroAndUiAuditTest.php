@@ -736,10 +736,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
                 'expected' => ['Buka Akademi Keamanan Web'],
                 'code' => [],
             ],
-            '/web-security/getting-started/andres-rauschecker' => [
-                'expected' => ['Peserta terbaik di Papan Peringkat'],
-                'code' => [],
-            ],
         ];
 
         $unresolvedTokenPattern = '/\[\[(?:[CAS]\d+|\/[CAS]\d+)\]\]/';
@@ -843,9 +839,6 @@ class LocalizationHeroAndUiAuditTest extends TestCase
             '/web-security',
             '/web-security/learning-paths',
             '/web-security/getting-started',
-            '/web-security/getting-started/johnny-villarreal',
-            '/web-security/getting-started/kamil-vavra',
-            '/web-security/getting-started/andres-rauschecker',
             '/web-security/lab-telemetry-privacy-notice',
             '/web-security/ssrf/url-validation-bypass-cheat-sheet',
         ];

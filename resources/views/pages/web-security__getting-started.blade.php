@@ -97,38 +97,6 @@
         </div>
     </section>
 
-    <section class="sdl-section">
-        <div class="sdl-section__head">
-            <div>
-                <h2>{{ $isId ? 'Catatan belajar dari para peserta papan peringkat' : 'Insights from top practitioners' }}</h2>
-                <p class="vla-muted" style="margin:0">{{ $isId ? 'Bagaimana praktisi keamanan web membangun konsistensi latihan dari nol.' : 'How experienced learners structured their study routines and note-taking.' }}</p>
-            </div>
-        </div>
-
-        <div class="sdl-grid sdl-grid--3">
-            <a href="/web-security/getting-started/johnny-villarreal" class="sdl-card">
-                <span class="sdl-avatar-badge">JV</span>
-                <h3>Johnny Villarreal</h3>
-                <p>{{ $isId ? 'Cara menjaga fokus belajar dari awal, menyusun catatan pribadi, dan mengatasi lab sulit tanpa terburu-buru melihat solusi.' : 'Building disciplined study habits, writing personal notes, and pushing through tough labs.' }}</p>
-                <span class="sdl-card__footer">{{ $isId ? 'Baca wawancara' : 'Read interview' }} &rarr;</span>
-            </a>
-
-            <a href="/web-security/getting-started/kamil-vavra" class="sdl-card">
-                <span class="sdl-avatar-badge">KV</span>
-                <h3>Kamil Vavra</h3>
-                <p>{{ $isId ? 'Strategi memahami skenario HTTP request smuggling dan memperdalam analisis alur request-response.' : 'Breaking down complex request smuggling scenarios and methodical HTTP debugging.' }}</p>
-                <span class="sdl-card__footer">{{ $isId ? 'Baca wawancara' : 'Read interview' }} &rarr;</span>
-            </a>
-
-            <a href="/web-security/getting-started/andres-rauschecker" class="sdl-card">
-                <span class="sdl-avatar-badge">AR</span>
-                <h3>Andres Rauschecker</h3>
-                <p>{{ $isId ? 'Bagaimana latihan berulang di sandbox membentuk intuisi cepat saat menghadapi target aplikasi nyata.' : 'How consistent sandbox repetition translates directly into real-world pentest intuition.' }}</p>
-                <span class="sdl-card__footer">{{ $isId ? 'Baca wawancara' : 'Read interview' }} &rarr;</span>
-            </a>
-        </div>
-    </section>
-
     <section class="sdl-cta">
         <div>
             <h2 style="margin:0 0 6px">{{ $isId ? 'Topik rekomendasi untuk pemula: SQL Injection' : 'Recommended starting topic: SQL Injection' }}</h2>

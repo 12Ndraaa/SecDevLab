@@ -111,9 +111,6 @@ return [
     '/web-security/graphql/what-is-graphql' => 'pages.web-security__graphql__what-is-graphql',
     '/web-security/host-header/exploiting' => 'pages.web-security__host-header__exploiting',
     '/web-security/host-header/exploiting/password-reset-poisoning' => 'pages.web-security__host-header__exploiting__password-reset-poisoning',
-    '/web-security/getting-started/andres-rauschecker' => 'pages.web-security__getting-started__andres-rauschecker',
-    '/web-security/getting-started/kamil-vavra' => 'pages.web-security__getting-started__kamil-vavra',
-    '/web-security/getting-started/johnny-villarreal' => 'pages.web-security__getting-started__johnny-villarreal',
     '/web-security/essential-skills/using-burp-scanner-during-manual-testing' => 'pages.web-security__essential-skills__using-burp-scanner-during-manual-testing',
     '/web-security/essential-skills/obfuscating-attacks-using-encodings' => 'pages.web-security__essential-skills__obfuscating-attacks-using-encodings',
     '/web-security/dom-based/dom-clobbering' => 'pages.web-security__dom-based__dom-clobbering',
@@ -169,8 +166,5 @@ return [
     '/web-security/web-application-hackers-handbook' => 'pages.web-security__web-application-hackers-handbook',
     '/web-security/llm-attacks/ai-powered-scanner-vulnerabilities' => 'pages.web-security__llm-attacks__ai-powered-scanner-vulnerabilities',
     '/web-security/all-materials' => 'pages.web-security__all-materials',
-    '/web-security/getting-started/andres-rauschecker/index.html' => 'pages.web-security__getting-started__andres-rauschecker__index-html',
-    '/web-security/getting-started/johnny-villarreal/index.html' => 'pages.web-security__getting-started__johnny-villarreal__index-html',
-    '/web-security/getting-started/kamil-vavra/index.html' => 'pages.web-security__getting-started__kamil-vavra__index-html',
     '/web-security/all-materials/detailed' => 'pages.web-security__all-materials__detailed',
 ];

@@ -734,6 +734,7 @@ return [
     'owner' => [
         'title' => 'Panel Kontrol Owner',
         'subtitle' => 'Kelola kategori kerentanan, lab interaktif, pengguna, dan progres latihan.',
+        'download_backup' => 'Unduh Backup (JSON)',
         'nav_overview' => 'Ringkasan',
         'nav_categories' => 'Kelola Kategori',
         'nav_labs' => 'Kelola Lab',

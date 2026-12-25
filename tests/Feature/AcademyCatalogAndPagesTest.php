@@ -190,7 +190,7 @@ class AcademyCatalogAndPagesTest extends TestCase
     public function test_all_189_web_security_learning_pages_and_widgets_render_with_new_layout_and_zero_script(): void
     {
         $routes = config('academy_routes', []);
-        $this->assertGreaterThanOrEqual(172, count($routes));
+        $this->assertGreaterThanOrEqual(166, count($routes));
 
         $samplePages = [
             '/web-security',

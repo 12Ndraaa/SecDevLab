@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
 // 3. Owner Control Panel (Strictly Role: owner)
 Route::middleware(['auth', 'owner'])->prefix('owner')->name('owner.')->group(function () {
     Route::get('/', [OwnerDashboardController::class, 'index'])->name('dashboard');
+    Route::post('/backup', [OwnerDashboardController::class, 'backup'])->name('backup');
 
     // Categories CRUD
     Route::get('/categories', [CategoryLabController::class, 'categoriesIndex'])->name('categories.index');

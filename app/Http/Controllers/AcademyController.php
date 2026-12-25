@@ -488,8 +488,8 @@ class AcademyController extends Controller
             }
             $rendered = $this->sanitizeAcademyHtml($rendered);
 
-            // Credits, the handbook and learner interviews name the original academy as a fact, so they keep it.
-            if (preg_match('/__(credits|web-application-hackers-handbook|andres-rauschecker|johnny-villarreal|kamil-vavra)/', $matchedView) !== 1) {
+            // Credits and the handbook name the original academy as a fact, so they keep it.
+            if (preg_match('/__(credits|web-application-hackers-handbook)/', $matchedView) !== 1) {
                 $rendered = $this->replaceLegacyBrand($rendered);
             }
 

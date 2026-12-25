@@ -734,6 +734,7 @@ return [
     'owner' => [
         'title' => 'Owner Control Panel',
         'subtitle' => 'Manage vulnerability categories, interactive labs, users, and learner progress.',
+        'download_backup' => 'Download Backup (JSON)',
         'nav_overview' => 'Overview',
         'nav_categories' => 'Manage Categories',
         'nav_labs' => 'Manage Labs',

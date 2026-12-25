@@ -8,6 +8,10 @@
         <h1 style="margin-bottom:6px">{{ __('academy.owner.title') }}</h1>
         <p class="vla-muted" style="margin:0">{{ __('academy.owner.subtitle') }}</p>
     </div>
+    <form method="POST" action="/owner/backup">
+        @csrf
+        <button type="submit" class="vla-btn vla-btn--outline">{{ __('academy.owner.download_backup') }}</button>
+    </form>
 </div>
 
 @include('owner._nav')

@@ -206,4 +206,54 @@ class OwnerPanelAndLeaderboardTest extends TestCase
             'returnurl' => '/\\evil.example',
         ])->assertRedirect('/onboarding');
     }
+
+    public function test_only_the_owner_can_download_a_backup_without_secrets(): void
+    {
+        $this->seed();
+        $this->post('/owner/backup')->assertRedirectContains('/users');
+
+        $learner = User::factory()->create(['name' => 'Backup Learner', 'email' => 'backup@example.test']);
+        $lab = Lab::firstOrFail();
+        LabSession::create([
+            'user_id' => $learner->id, 'lab_id' => $lab->id, 'instance_token' => 'live-token-must-stay-private',
+            'expires_at' => now()->addHour(), 'solved' => true, 'solved_at' => '2026-01-02 03:04:05', 'carlos_secret' => 'lab-secret-must-stay-private', 'executable_exts' => LabSession::DEFAULT_EXECUTABLE_EXTS,
+        ]);
+        $unsolved = Lab::whereKeyNot($lab->id)->firstOrFail();
+        LabSession::create(['user_id' => $learner->id, 'lab_id' => $unsolved->id, 'instance_token' => 'another-token', 'expires_at' => now()->addHour(), 'carlos_secret' => 'x', 'executable_exts' => LabSession::DEFAULT_EXECUTABLE_EXTS]);
+
+        $this->actingAs($learner)->post('/owner/backup')->assertForbidden();
+
+        $owner = User::where('role', User::ROLE_OWNER)->firstOrFail();
+        $this->actingAs($owner);
+        foreach (['en' => 'Download Backup (JSON)', 'id' => 'Unduh Backup (JSON)'] as $locale => $label) {
+            $this->withSession(['locale' => $locale])->get('/owner')->assertOk()
+                ->assertSee($label)->assertSee('method="POST" action="/owner/backup"', false)->assertSee('name="_token"', false);
+        }
+
+        $this->travelTo('2026-12-25 10:00:00');
+        $response = $this->post('/owner/backup')->assertOk()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertHeader('Content-Disposition', 'attachment; filename="secdevlab-backup-2026-12-25.json"')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $backup = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['exported_at', 'app_name', 'users', 'solved_labs', 'categories', 'labs'], array_keys($backup));
+        $this->assertSame('SecDevLab', $backup['app_name']);
+        $this->assertStringStartsWith('2026-12-25T10:00:00', $backup['exported_at']);
+        $this->assertCount(User::count(), $backup['users']);
+        $row = collect($backup['users'])->firstWhere('email', 'backup@example.test');
+        $this->assertSame(['id', 'name', 'email', 'role', 'learning_track', 'onboarding_completed_at', 'created_at'], array_keys($row));
+        $this->assertCount(1, $backup['solved_labs']);
+        $this->assertSame(['user_id', 'lab_id', 'solved_at'], array_keys($backup['solved_labs'][0]));
+        $this->assertSame([$learner->id, $lab->id], [$backup['solved_labs'][0]['user_id'], $backup['solved_labs'][0]['lab_id']]);
+        $this->assertStringStartsWith('2026-01-02T03:04:05', $backup['solved_labs'][0]['solved_at']);
+        $this->assertCount(31, $backup['categories']);
+        $this->assertSame(['id', 'title', 'topic_route'], array_keys($backup['categories'][0]));
+        $this->assertCount(273, $backup['labs']);
+        $this->assertSame(['id', 'category_id', 'href', 'title', 'difficulty'], array_keys($backup['labs'][0]));
+
+        foreach (['"password"', 'remember_token', $learner->password, $owner->password, $learner->remember_token, 'must-stay-private', 'another-token'] as $secret) {
+            $this->assertStringNotContainsString((string) $secret, stripslashes($response->getContent()));
+        }
+    }
 }

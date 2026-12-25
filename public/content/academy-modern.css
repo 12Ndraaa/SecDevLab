@@ -3464,22 +3464,6 @@ a.sdl-card:hover {
   gap: 16px;
 }
 
-.sdl-avatar-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--vla-accent-soft);
-  border: 1px solid var(--vla-accent-border);
-  color: var(--vla-accent);
-  font-family: var(--vla-font-mono);
-  font-weight: 700;
-  font-size: 0.95rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 .vla-learning-content .maincontainer table.is-nonresponsive-table {
   max-width: 100%;
   display: block;
