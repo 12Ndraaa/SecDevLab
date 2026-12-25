@@ -87,6 +87,41 @@ class AuthAndMultiUserIsolationTest extends TestCase
         $this->assertTrue(Hash::check('from-railway', User::firstOrFail()->password));
     }
 
+    public function test_expired_csrf_token_returns_to_the_form_with_a_friendly_message(): void
+    {
+        // Laravel skips the CSRF check while the environment is "testing".
+        $this->app['env'] = 'local';
+        $form = ['_token' => 'stale', 'email' => 'owner@secdevlab.local', 'password' => 'secret-typed', 'password_confirmation' => 'secret-typed'];
+
+        foreach (['en' => 'Your session has expired, please try again.', 'id' => 'Sesi halaman telah berakhir, silakan coba lagi.'] as $locale => $message) {
+            $this->withSession(['locale' => $locale])
+                ->from('/users?returnurl=%2Fowner')
+                ->post('/users', $form)
+                ->assertRedirect('/users?returnurl=%2Fowner')
+                ->assertSessionHas('error', $message)
+                ->assertSessionHasInput('email', 'owner@secdevlab.local')
+                ->assertSessionMissing('_old_input.password')
+                ->assertSessionMissing('_old_input.password_confirmation');
+
+            $this->get('/users?returnurl=%2Fowner')->assertOk()->assertSee($message)->assertSee('value="owner@secdevlab.local"', false);
+        }
+
+        $this->assertGuest();
+        $this->postJson('/users', $form)->assertStatus(419);
+    }
+
+    public function test_owner_logs_in_with_a_real_csrf_token_and_reaches_the_users_page(): void
+    {
+        $this->app['env'] = 'local';
+
+        $html = $this->get('/users?returnurl=%2Fowner%2Fusers')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/action="\/users">.*?name="_token" value="([^"]+)"/s', $html, $m));
+
+        $this->post('/users', ['_token' => $m[1], 'email' => 'Owner@SecDevLab.local', 'password' => 'owner12345', 'returnurl' => '/owner/users'])
+            ->assertRedirect('/owner/users');
+        $this->get('/owner/users')->assertOk()->assertSee('user@secdevlab.local');
+    }
+
     public function test_user_seeder_migrates_legacy_vulnlab_demo_accounts_to_secdevlab_preserving_progress(): void
     {
         // Case 1: Only legacy @vulnlab.local demo accounts exist with progress/authored content

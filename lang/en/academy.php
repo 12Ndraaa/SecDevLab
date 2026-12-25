@@ -225,6 +225,7 @@ return [
         'total_labs_solved' => 'Total Labs Solved',
         'solved_labs_heading' => 'Solved Labs',
         'invalid_credentials' => 'Invalid email or password.',
+        'session_expired' => 'Your session has expired, please try again.',
     ],
     'widgets' => [
         'solved' => 'Solved',

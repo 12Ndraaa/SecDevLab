@@ -225,6 +225,7 @@ return [
         'total_labs_solved' => 'Total Lab Selesai',
         'solved_labs_heading' => 'Lab yang Diselesaikan',
         'invalid_credentials' => 'Email atau kata sandi salah.',
+        'session_expired' => 'Sesi halaman telah berakhir, silakan coba lagi.',
     ],
     'widgets' => [
         'solved' => 'Selesai',

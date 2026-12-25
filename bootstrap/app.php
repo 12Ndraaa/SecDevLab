@@ -7,8 +7,12 @@ use App\Http\Middleware\SetLocaleAndTheme;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -42,5 +46,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Laravel wraps TokenMismatchException in an HttpException (419) before it calls render callbacks.
+        $exceptions->render(function (HttpException $e, Request $request): ?Response {
+            if (! $e->getPrevious() instanceof TokenMismatchException || $request->expectsJson()) {
+                return null;
+            }
+
+            // The CSRF check runs before SetLocaleAndTheme, so the language is not set yet.
+            return app(SetLocaleAndTheme::class)->handle($request, static fn (): RedirectResponse => back()
+                ->withInput($request->except('password', 'password_confirmation'))
+                ->with('error', __('academy.auth.session_expired')));
+        });
     })->create();
